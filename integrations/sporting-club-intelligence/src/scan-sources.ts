@@ -116,7 +116,21 @@ async function main(): Promise<void> {
           text(row.website_url) ??
           text(row.website) ??
           source.base_url;
-        const payload = JSON.stringify(row);
+        // Allow-list fields only: public directory responses can contain incidental personal data.
+        const safePayload: ApiRow = {
+          club_name: text(row.club_name) ?? text(row.name),
+          sport: text(row.sport),
+          suburb: text(row.suburb) ?? text(row.town),
+          state: text(row.state),
+          postcode: text(row.postcode),
+          website_url: text(row.website_url) ?? text(row.website),
+          facebook_url: text(row.facebook_url),
+          instagram_url: text(row.instagram_url),
+          linkedin_url: text(row.linkedin_url),
+          public_contact_email: text(row.public_contact_email) ?? text(row.club_email),
+          source_url: sourceUrl,
+        };
+        const payload = JSON.stringify(safePayload);
         const contentHash = createHash("sha256").update(payload).digest("hex");
 
         const persisted = await db<unknown[]>("source_records?on_conflict=source_id%2Ccontent_hash", "POST", {
@@ -124,13 +138,13 @@ async function main(): Promise<void> {
           run_id: run.id,
           external_id: text(row.id) ?? text(row.club_id),
           source_url: sourceUrl,
-          raw_payload: row,
+          raw_payload: safePayload,
           extracted_name: text(row.club_name) ?? text(row.name),
           extracted_sport: text(row.sport),
           extracted_suburb: text(row.suburb) ?? text(row.town),
           extracted_state: text(row.state),
           extracted_postcode: text(row.postcode),
-          extracted_email: text(row.email) ?? text(row.contact_email),
+          extracted_email: text(row.public_contact_email) ?? text(row.club_email),
           extracted_website: text(row.website_url) ?? text(row.website),
           content_hash: contentHash,
         });
