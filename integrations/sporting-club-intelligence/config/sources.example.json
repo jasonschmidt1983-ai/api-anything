@@ -1,0 +1,50 @@
+{
+  "region_scope": ["ACT", "NSW"],
+  "sources": [
+    {
+      "name": "Cricket ACT",
+      "base_url": "https://www.cricketact.com.au",
+      "source_type": "State Association",
+      "sport": "Cricket",
+      "state_scope": ["ACT"],
+      "scan_method": "api_anything",
+      "api_anything_site": "cricket-act",
+      "operation": "club_directory",
+      "args": {},
+      "enabled": false,
+      "frequency_hours": 168,
+      "max_tier": 1,
+      "min_interval_ms": 2000
+    },
+    {
+      "name": "Capital Football",
+      "base_url": "https://capitalfootball.com.au",
+      "source_type": "State Association",
+      "sport": "Football",
+      "state_scope": ["ACT"],
+      "scan_method": "api_anything",
+      "api_anything_site": "capital-football",
+      "operation": "club_directory",
+      "args": {},
+      "enabled": false,
+      "frequency_hours": 168,
+      "max_tier": 1,
+      "min_interval_ms": 2000
+    },
+    {
+      "name": "PlayHQ",
+      "base_url": "https://playhq.com",
+      "source_type": "Registration Platform",
+      "sport": "Multi-sport",
+      "state_scope": ["ACT", "NSW"],
+      "scan_method": "api_anything",
+      "api_anything_site": "playhq",
+      "operation": "public_club_search",
+      "args": {},
+      "enabled": false,
+      "frequency_hours": 336,
+      "max_tier": 1,
+      "min_interval_ms": 3000
+    }
+  ]
+}
