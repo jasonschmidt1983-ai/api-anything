@@ -1,12 +1,17 @@
 {
-  "region_scope": ["ACT", "NSW"],
+  "region_scope": [
+    "ACT",
+    "NSW"
+  ],
   "sources": [
     {
       "name": "Cricket ACT",
       "base_url": "https://www.cricketact.com.au",
       "source_type": "State Association",
       "sport": "Cricket",
-      "state_scope": ["ACT"],
+      "state_scope": [
+        "ACT"
+      ],
       "scan_method": "api_anything",
       "api_anything_site": "cricket-act",
       "operation": "club_directory",
@@ -21,7 +26,9 @@
       "base_url": "https://capitalfootball.com.au",
       "source_type": "State Association",
       "sport": "Football",
-      "state_scope": ["ACT"],
+      "state_scope": [
+        "ACT"
+      ],
       "scan_method": "api_anything",
       "api_anything_site": "capital-football",
       "operation": "club_directory",
@@ -36,9 +43,98 @@
       "base_url": "https://playhq.com",
       "source_type": "Registration Platform",
       "sport": "Multi-sport",
-      "state_scope": ["ACT", "NSW"],
+      "state_scope": [
+        "ACT",
+        "NSW"
+      ],
       "scan_method": "api_anything",
       "api_anything_site": "playhq",
+      "operation": "public_club_search",
+      "args": {},
+      "enabled": false,
+      "frequency_hours": 336,
+      "max_tier": 1,
+      "min_interval_ms": 3000
+    },
+    {
+      "name": "AFL Canberra",
+      "base_url": "https://www.aflcanberra.com.au",
+      "source_type": "State Association",
+      "sport": "AFL",
+      "state_scope": [
+        "ACT"
+      ],
+      "scan_method": "api_anything",
+      "api_anything_site": "afl-canberra",
+      "operation": "club_directory",
+      "args": {},
+      "enabled": false,
+      "frequency_hours": 168,
+      "max_tier": 1,
+      "min_interval_ms": 2000
+    },
+    {
+      "name": "Basketball ACT",
+      "base_url": "https://www.basketballact.com.au",
+      "source_type": "State Association",
+      "sport": "Basketball",
+      "state_scope": [
+        "ACT"
+      ],
+      "scan_method": "api_anything",
+      "api_anything_site": "basketball-act",
+      "operation": "club_directory",
+      "args": {},
+      "enabled": false,
+      "frequency_hours": 168,
+      "max_tier": 1,
+      "min_interval_ms": 2000
+    },
+    {
+      "name": "Netball ACT",
+      "base_url": "https://www.netballact.com.au",
+      "source_type": "State Association",
+      "sport": "Netball",
+      "state_scope": [
+        "ACT"
+      ],
+      "scan_method": "api_anything",
+      "api_anything_site": "netball-act",
+      "operation": "club_directory",
+      "args": {},
+      "enabled": false,
+      "frequency_hours": 168,
+      "max_tier": 1,
+      "min_interval_ms": 2000
+    },
+    {
+      "name": "CRRL",
+      "base_url": "https://crrl.com.au",
+      "source_type": "Regional Association",
+      "sport": "Rugby League",
+      "state_scope": [
+        "NSW"
+      ],
+      "scan_method": "api_anything",
+      "api_anything_site": "crrl",
+      "operation": "club_directory",
+      "args": {},
+      "enabled": false,
+      "frequency_hours": 168,
+      "max_tier": 1,
+      "min_interval_ms": 2000
+    },
+    {
+      "name": "RevolutioniseSPORT",
+      "base_url": "https://revolutionise.com.au",
+      "source_type": "Registration Platform",
+      "sport": "Multi-sport",
+      "state_scope": [
+        "ACT",
+        "NSW"
+      ],
+      "scan_method": "api_anything",
+      "api_anything_site": "revolutionisesport",
       "operation": "public_club_search",
       "args": {},
       "enabled": false,
