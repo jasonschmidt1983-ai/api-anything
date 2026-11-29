@@ -25,7 +25,7 @@ function required(name: string): string {
   return value;
 }
 
-async function db<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+async function db<T>(path: string, method = "GET", body?: unknown, prefer = "return=representation"): Promise<T> {
   const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
     method,
     headers: {
@@ -34,7 +34,7 @@ async function db<T>(path: string, method = "GET", body?: unknown): Promise<T> {
       "Content-Type": "application/json",
       "Accept-Profile": "intelligence",
       "Content-Profile": "intelligence",
-      Prefer: "return=representation",
+      Prefer: prefer,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -119,7 +119,7 @@ async function main(): Promise<void> {
         const payload = JSON.stringify(row);
         const contentHash = createHash("sha256").update(payload).digest("hex");
 
-        await db("source_records?on_conflict=source_id%2Ccontent_hash", "POST", {
+        const persisted = await db<unknown[]>("source_records?on_conflict=source_id%2Ccontent_hash", "POST", {
           source_id: registered.id,
           run_id: run.id,
           external_id: text(row.id) ?? text(row.club_id),
