@@ -23,7 +23,7 @@
     },
     {
       "name": "Capital Football",
-      "base_url": "https://capitalfootball.com.au/club-directory/",
+      "base_url": "https://capitalfootball.com.au",
       "source_type": "State Association",
       "sport": "Football",
       "state_scope": [
@@ -227,6 +227,24 @@
       "frequency_hours": 720,
       "max_tier": 1,
       "min_interval_ms": 3000
+    },
+    {
+      "name": "Capital Football - Club Directory",
+      "base_url": "https://capitalfootball.com.au/club-directory/",
+      "source_type": "State Association Directory",
+      "sport": "Football",
+      "state_scope": [
+        "ACT",
+        "NSW"
+      ],
+      "scan_method": "api_anything",
+      "api_anything_site": "capital-football-directory",
+      "operation": "club_directory",
+      "args": {},
+      "enabled": false,
+      "frequency_hours": 168,
+      "max_tier": 1,
+      "min_interval_ms": 2000
     }
   ]
 }
