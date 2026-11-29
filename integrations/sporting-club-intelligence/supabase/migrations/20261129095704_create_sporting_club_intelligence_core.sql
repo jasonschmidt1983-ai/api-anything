@@ -131,10 +131,10 @@ end $$;
 revoke all on intelligence.outreach_queue from public,anon,authenticated;
 grant select on intelligence.outreach_queue to service_role;
 
-insert into intelligence.source_registry(source_name,source_type,base_url,sport,region,state_scope,scan_method)
+insert into intelligence.source_registry(source_name,source_type,base_url,sport,region,state_scope,scan_method,enabled)
 select source_name,source_type,website,sport,region,
  case when region='ACT' then array['ACT']::text[] when region='NSW' then array['NSW']::text[] else array['ACT','NSW']::text[] end,
- case when source_type='Registration Platform' then 'api_anything' when source_type like '%Association%' then 'html' else 'directory' end
+ case when source_type='Registration Platform' then 'api_anything' when source_type like '%Association%' then 'html' else 'directory' end,false
 from public."Sources" on conflict(source_name) do update set
  source_type=excluded.source_type,base_url=excluded.base_url,sport=excluded.sport,region=excluded.region;
 
