@@ -8,8 +8,8 @@ A community-sport intelligence application built alongside API Anything. API Any
 - Canonical database schema: `intelligence` (private; not exposed to anonymous or authenticated clients).
 - Legacy source tables remain untouched: `public."Sporting Clubs"`, `public."Sources"`, `public.club_discoveries`.
 - Imported baseline: 3,860 canonical club identities from 3,861 legacy rows. One duplicate identity was collapsed by the deterministic identity key.
-- Source registry: 8 existing source definitions copied into `intelligence.source_registry`.
-- First scoring run: 3,493 medium-priority and 367 low-priority records. Scores are provisional until enrichment improves evidence coverage.
+- Source registry: 8 existing source definitions copied into `intelligence.source_registry`; all are disabled until their public read operations and terms are reviewed.\n- Legacy `source` was blank on all 3,861 source rows, so no source provenance links could be reconstructed.\n- The existing `public.club_discoveries` table currently has only `id` and `int8` columns; new discovery records belong in `intelligence.source_records`.
+- First scoring run: 2,483 medium-priority, 367 low-priority and 1,010 hold records. Scores are provisional until enrichment improves evidence coverage.
 
 ## Important boundary
 
