@@ -30,6 +30,16 @@ See [architecture](docs/architecture.md), [agent prompts](agents/prompts.md), an
 
 Only use read operations against public pages and public APIs. Do not automate logins, bypass access controls, defeat CAPTCHAs, scrape private member lists, submit forms or perform writes. Learn and validate a read operation for each source before setting `enabled: true` in a deployment configuration.
 
+## First run
+
+1. In Supabase Project Settings → API → Exposed schemas, add `intelligence` to the exposed schemas. This does not grant client access: the migration revokes schema/table privileges from `anon` and `authenticated` and grants them only to `service_role`.
+2. Keep the project service-role key server-side. Copy `.env.example` to `.env` in this folder and set the project URL and secret.
+3. Run `npm install` in this folder, then copy `config/sources.example.json` to `config/sources.json`.
+4. Learn and verify each source's public read operation with API Anything. Replace the example operation names/arguments with the learned site and operation identifiers. Leave `enabled: false` until reviewed.
+5. Run `npm run scan -- config/sources.json`, then `npm run match`. Check `source_runs`, `source_records` and `match_candidates` before enabling a recurring schedule.
+
+The schema is intentionally not exposed to the Data API until step 1. Do not expose it to `anon` or `authenticated` roles.
+
 ## Runtime prerequisites
 
 - Node.js 22.13+
