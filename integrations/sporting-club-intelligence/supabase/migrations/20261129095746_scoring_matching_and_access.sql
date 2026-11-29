@@ -27,10 +27,11 @@ begin
  insert into intelligence.club_scores
   (club_id,good_sports_fit,engagement_readiness,community_impact,data_confidence,total_score,priority_band,score_reasons,scored_at,model_version)
  select c.id,
-  case when lower(coalesce(c.good_sports_status,'')) like '%old accredited%' then 100
-       when lower(coalesce(c.good_sports_status,'')) like '%registered%' then 85
-       when lower(coalesce(c.good_sports_status,'')) like '%gold accredited%' then 10
-       when lower(coalesce(c.good_sports_status,'')) like '%accredited%' then 25 else 50 end,
+  case lower(trim(coalesce(c.good_sports_status,'')))
+       when 'old accredited' then 100
+       when 'registered' then 85
+       when 'gold accredited' then 10
+       when 'accredited' then 25 else 50 end,
   least(100,(case when c.contact_email is not null then 40 else 0 end)
    +(case when c.website_url is not null then 24 else 0 end)
    +(case when c.facebook_url is not null or c.instagram_url is not null then 16 else 0 end)
