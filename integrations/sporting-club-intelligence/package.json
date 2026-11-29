@@ -1,0 +1,17 @@
+{
+  "name": "sporting-club-intelligence-ingestion",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "scan": "tsx src/scan-sources.ts"
+  },
+  "dependencies": {
+    "api-anything": "0.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.3",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  }
+}
