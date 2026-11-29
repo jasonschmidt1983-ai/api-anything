@@ -28,7 +28,7 @@ create table intelligence.source_registry (
  base_url text, sport text, region text, state_scope text[] not null default array['ACT','NSW'],
  scan_method text not null default 'manual' check(scan_method in ('api','rss','sitemap','html','api_anything','manual','directory')),
  scan_frequency_hours integer not null default 168 check(scan_frequency_hours>0), terms_url text,
- enabled boolean not null default true, last_scanned_at timestamptz, created_at timestamptz not null default now()
+ enabled boolean not null default false, last_scanned_at timestamptz, created_at timestamptz not null default now()
 );
 create table intelligence.source_runs (
  id uuid primary key default gen_random_uuid(), source_id uuid not null references intelligence.source_registry(id),
