@@ -16,7 +16,7 @@ API Anything is the acquisition adapter, not the club database. One validated re
    Replace the URL template and values with observed public URLs; do not guess endpoint paths.
 4. Call the operation with read-only settings and inspect its fields:
    ```sh
-   api-anything call <site> <operation> --json --max-tier 1
+   api-anything call <site> <operation> --max-tier 1
    ```
 5. Confirm that the result contains club-level information only. Exclude player/member lists and personal data.
 6. Add the exact site and operation names plus required arguments to `config/sources.json`.
