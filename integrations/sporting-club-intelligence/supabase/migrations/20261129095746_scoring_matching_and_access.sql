@@ -2,7 +2,7 @@
 do $$ declare t text; begin
  foreach t in array array['clubs','source_registry','source_runs','source_records','club_source_links','match_candidates',
  'club_contacts','enrichment_observations','club_opportunities','club_scores','outreach_activities','club_territories'] loop
-  execute format('create policy service_role_full_access on intelligence.%I for all to service_role using (true) with check (true)',t);
+  execute format('drop policy if exists service_role_full_access on intelligence.%I',t);\n  execute format('create policy service_role_full_access on intelligence.%I for all to service_role using (true) with check (true)',t);
  end loop;
 end $$;
 
