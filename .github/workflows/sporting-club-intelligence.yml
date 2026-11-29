@@ -1,0 +1,24 @@
+name: Sporting Club Intelligence CI
+on:
+  push:
+    paths:
+      - 'integrations/sporting-club-intelligence/**'
+  pull_request:
+    paths:
+      - 'integrations/sporting-club-intelligence/**'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: integrations/sporting-club-intelligence
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: integrations/sporting-club-intelligence/package.json
+      - run: npm install
+      - run: npm run lint
+      - run: npm run build
