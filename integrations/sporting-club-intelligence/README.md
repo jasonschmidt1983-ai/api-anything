@@ -27,3 +27,15 @@ The server validates the Supabase access token and checks the email allow-list b
 This first dashboard reads data only. Club editing, outreach logging, AI enrichment, automated source scans and scheduled jobs are not yet implemented. Source entries remain disabled until their access terms and read methods are verified.
 
 Never commit .env.local, keys, cookies or personal contact exports. Only use public source information and permitted read methods.
+
+## Deploy a private preview
+
+A straightforward first hosting target is Vercel:
+1. Import this GitHub repository into Vercel.
+2. Set the project Root Directory to integrations/sporting-club-intelligence.
+3. Add NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY and PLATFORM_ALLOWED_EMAILS as environment variables. Keep the service-role key server-only.
+4. In Supabase, ensure the intelligence schema is available to PostgREST schema selection while its table privileges remain revoked from anon and authenticated roles.
+5. Enable Supabase email OTP/magic-link authentication and add the Vercel preview/production URLs to the Supabase Auth redirect allow-list.
+6. Deploy, then sign in with an address included in PLATFORM_ALLOWED_EMAILS.
+
+Do not make the preview public. This dashboard is a private operator workspace, not a public club directory.
