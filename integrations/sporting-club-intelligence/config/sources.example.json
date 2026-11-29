@@ -23,7 +23,7 @@
     },
     {
       "name": "Capital Football",
-      "base_url": "https://capitalfootball.com.au",
+      "base_url": "https://capitalfootball.com.au/club-directory/",
       "source_type": "State Association",
       "sport": "Football",
       "state_scope": [
@@ -139,6 +139,92 @@
       "args": {},
       "enabled": false,
       "frequency_hours": 336,
+      "max_tier": 1,
+      "min_interval_ms": 3000
+    },
+    {
+      "name": "Play AFL - Canberra Club Directory",
+      "base_url": "https://play.afl/nswact/leagues/canberra",
+      "source_type": "Competition Directory",
+      "sport": "AFL",
+      "state_scope": [
+        "ACT",
+        "NSW"
+      ],
+      "scan_method": "api_anything",
+      "api_anything_site": "play-afl-canberra",
+      "operation": "club_directory",
+      "args": {},
+      "enabled": false,
+      "frequency_hours": 168,
+      "max_tier": 1,
+      "min_interval_ms": 2500
+    },
+    {
+      "name": "Southern NSW Football - Clubs",
+      "base_url": "https://southernnswfootball.com.au/clubs/",
+      "source_type": "Regional Association Directory",
+      "sport": "Football",
+      "state_scope": [
+        "NSW"
+      ],
+      "scan_method": "api_anything",
+      "api_anything_site": "southern-nsw-football",
+      "operation": "club_directory",
+      "args": {},
+      "enabled": false,
+      "frequency_hours": 168,
+      "max_tier": 1,
+      "min_interval_ms": 2500
+    },
+    {
+      "name": "Yass Valley Council - Sporting Clubs",
+      "base_url": "https://www.yassvalley.nsw.gov.au/Our-Community/Resident-Guide",
+      "source_type": "Council Community Directory",
+      "sport": "Multi-sport",
+      "state_scope": [
+        "NSW"
+      ],
+      "scan_method": "api_anything",
+      "api_anything_site": "yass-valley-council",
+      "operation": "sporting_clubs",
+      "args": {},
+      "enabled": false,
+      "frequency_hours": 720,
+      "max_tier": 1,
+      "min_interval_ms": 3000
+    },
+    {
+      "name": "PCYC NSW - Find a Club",
+      "base_url": "https://www.pcycnsw.org.au/find-a-club/",
+      "source_type": "Statewide Club Finder",
+      "sport": "Multi-sport",
+      "state_scope": [
+        "NSW"
+      ],
+      "scan_method": "api_anything",
+      "api_anything_site": "pcyc-nsw",
+      "operation": "find_club",
+      "args": {},
+      "enabled": false,
+      "frequency_hours": 336,
+      "max_tier": 1,
+      "min_interval_ms": 3000
+    },
+    {
+      "name": "NSW Government - Recognised Sporting Organisations",
+      "base_url": "https://www.nsw.gov.au/sport-and-recreation/running-your-club-or-organisation/recognised-sso-nsw",
+      "source_type": "Government Association Register",
+      "sport": "Multi-sport",
+      "state_scope": [
+        "NSW"
+      ],
+      "scan_method": "api_anything",
+      "api_anything_site": "nsw-sport",
+      "operation": "recognised_sso_list",
+      "args": {},
+      "enabled": false,
+      "frequency_hours": 720,
       "max_tier": 1,
       "min_interval_ms": 3000
     }
