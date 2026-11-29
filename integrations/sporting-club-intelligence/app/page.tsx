@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useMemo,useState,type FormEvent} from "react";
 import {createClient,type Session} from "@supabase/supabase-js";
 import {Activity,ArrowLeft,ArrowUpRight,Building2,CheckCircle2,ChevronRight,CircleAlert,Database,ExternalLink,Filter,Globe2,LayoutDashboard,LogOut,Search,ShieldCheck,Sparkles,Target,Trophy,Users} from "lucide-react";
 type Club={id:string;club_name:string;sport:string|null;state:string|null;lga:string|null;suburb:string|null;postcode:string|null;good_sports_status:string|null;activity_status:string|null;organisation_type:string|null;website_url:string|null;contact_email:string|null;phone:string|null;junior_participation:boolean|null;last_enriched_at:string|null;score:any;assignment:any};
@@ -9,7 +9,7 @@ export default function Home(){
  useEffect(()=>{if(!supabase){setMessage("Configure the Supabase public URL and anon key.");setLoading(false);return;}supabase.auth.getSession().then(({data})=>{setSession(data.session);setLoading(false)});const {data:sub}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s));return()=>sub.subscription.unsubscribe()},[]);
  async function load(s:Session){setBusy(true);setMessage("");try{const r=await fetch("/api/dashboard",{headers:{Authorization:"Bearer "+s.access_token},cache:"no-store"});const j=await r.json();if(!r.ok)throw Error(j.error);setData(j)}catch(e:any){setMessage(e.message)}finally{setBusy(false)}}
  useEffect(()=>{if(session)load(session);else setData(null)},[session]);
- async function signIn(e:React.FormEvent){e.preventDefault();if(!supabase)return;const {error}=await supabase.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin}});setMessage(error?error.message:"Check your email for a secure sign-in link.");}
+ async function signIn(e:FormEvent){e.preventDefault();if(!supabase)return;const {error}=await supabase.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin}});setMessage(error?error.message:"Check your email for a secure sign-in link.");}
  async function openClub(c:Club){setSelected(c);setDetail(null);setTab("My clubs");if(!session)return;setBusy(true);try{const r=await fetch("/api/dashboard?club_id="+c.id,{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});const j=await r.json();if(!r.ok)throw Error(j.error);setDetail(j)}catch(e:any){setMessage(e.message)}finally{setBusy(false)}}
  const clubs:Club[]=data?.clubs||[],stats=data?.stats||{},sports=useMemo(()=>["All sports",...Array.from(new Set(clubs.map(c=>c.sport).filter(Boolean) as string[])).sort()],[clubs]),filtered=useMemo(()=>clubs.filter(c=>(c.club_name+" "+(c.sport||"")+" "+(c.suburb||"")).toLowerCase().includes(search.toLowerCase())&&(sport==="All sports"||c.sport===sport)&&(status==="All statuses"||c.good_sports_status===status)),[clubs,search,sport,status]);
  if(loading)return <main className="center"><div className="spinner"/>Loading workspace…</main>;
