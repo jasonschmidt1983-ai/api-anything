@@ -1,3 +1,6 @@
 import type { NextConfig } from 'next';
-const nextConfig: NextConfig = { output: 'standalone' };
+
+// Vercel manages Next.js build output and serverless packaging.
+const nextConfig: NextConfig = {};
+
 export default nextConfig;
