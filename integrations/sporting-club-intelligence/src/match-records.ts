@@ -109,6 +109,7 @@ async function main(): Promise<void> {
     }
   }
 
+  await db("rpc/refresh_club_scores", "POST", {});
   console.log(JSON.stringify({ scanned: records.length, matched, review, new_club_candidates: newClubs }));
 }
 await main();
