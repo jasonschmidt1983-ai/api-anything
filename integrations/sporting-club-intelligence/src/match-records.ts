@@ -113,3 +113,5 @@ async function main(): Promise<void> {
   console.log(JSON.stringify({ scanned: records.length, matched, review, new_club_candidates: newClubs }));
 }
 await main();
+
+export {};
