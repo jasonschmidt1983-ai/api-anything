@@ -24,7 +24,8 @@ export async function GET(request: NextRequest) {
     .eq('match_class', 'possible').eq('processing_status', 'review').order('match_score', { ascending: false }).limit(100);
   if (state) possQ = possQ.eq('extracted_state', state);
 
-  const [newClubs, possible, conflicts, updates, matched] = await Promise.all([
+  const DUP = 'id,club_name,sport,state,suburb,postcode,lga,website_url,contact_email,phone,good_sports_status,origin,abn';
+  const [newClubs, possible, conflicts, updates, matched, dupes] = await Promise.all([
     newQ,
     possQ,
     db.from('contact_change_log').select(`id,field_name,old_value,new_value,contact_kind,evidence_url,confidence,created_at,source_registry(source_name),clubs(${CLUB})`, { count: 'exact' })
@@ -33,8 +34,10 @@ export async function GET(request: NextRequest) {
       .in('action', ['filled', 'refreshed']).eq('clubs.origin', 'legacy_import').order('created_at', { ascending: false }).limit(100),
     db.from('source_records').select(`id,extracted_name,match_class,match_score,source_url,processed_at,source_registry(source_name),matched:clubs!source_records_matched_club_id_fkey(id,club_name,sport,state,origin)`, { count: 'exact' })
       .in('match_class', ['exact', 'high']).order('processed_at', { ascending: false }).limit(50),
+    db.from('club_duplicate_candidates').select(`id,similarity,reasons,a:clubs!club_duplicate_candidates_club_a_fkey(${DUP}),b:clubs!club_duplicate_candidates_club_b_fkey(${DUP})`, { count: 'exact' })
+      .eq('decision', 'pending').order('similarity', { ascending: false }).limit(100),
   ]);
-  const err = newClubs.error || possible.error || conflicts.error || updates.error || matched.error;
+  const err = newClubs.error || possible.error || conflicts.error || updates.error || matched.error || dupes.error;
   if (err) return fail(err.message, 500);
   return NextResponse.json({
     newClubs: { rows: newClubs.data, total: newClubs.count },
@@ -42,6 +45,7 @@ export async function GET(request: NextRequest) {
     conflicts: { rows: conflicts.data, total: conflicts.count },
     updates: { rows: updates.data, total: updates.count },
     matched: { rows: matched.data, total: matched.count },
+    dupes: { rows: dupes.data, total: dupes.count },
   });
 }
 
@@ -59,6 +63,13 @@ export async function POST(request: NextRequest) {
   }
   if (body.action === 'resolve_contact') {
     const { data, error } = await g.db.rpc('resolve_contact_conflict', { p_log_id: body.log_id, p_accept: !!body.accept });
+    if (error) return fail(error.message, 500);
+    return NextResponse.json(data);
+  }
+  if (body.action === 'resolve_duplicate') {
+    const decision = String(body.decision);
+    if (!['merge', 'distinct'].includes(decision)) return fail('Unknown decision.');
+    const { data, error } = await g.db.rpc('resolve_duplicate', { p_candidate_id: body.pair_id, p_decision: decision, p_keep: body.keep_id ?? null });
     if (error) return fail(error.message, 500);
     return NextResponse.json(data);
   }

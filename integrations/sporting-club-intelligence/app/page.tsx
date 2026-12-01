@@ -107,7 +107,7 @@ export default function Home() {
   );
 
   const stats = overview?.stats || {};
-  const badge = (t: string) => t === "Club Discovery" ? stats.discovered : t === "Data Verification" ? (stats.possible_duplicates || 0) + (stats.contact_conflicts || 0) + (stats.needs_review_clubs || 0) || null : null;
+  const badge = (t: string) => t === "Club Discovery" ? stats.discovered : t === "Data Verification" ? (stats.possible_duplicates || 0) + (stats.duplicate_pairs || 0) + (stats.contact_conflicts || 0) + (stats.needs_review_clubs || 0) || null : null;
 
   return (
     <main className="shell">
@@ -212,8 +212,8 @@ function Overview({ data, reload, go, openClub }: { data: any; reload: () => voi
         <Metric icon={<CircleAlert />} label="Need contact verification" value={s.needs_verification} note="Never confirmed by a source" tone="red" onClick={() => go("National Club Directory", { verified: "never" })} />
       </div>
       <div className="metrics">
-        <Metric icon={<AlertTriangle />} label="Potential duplicates" value={s.possible_duplicates} note="Awaiting a match decision" onClick={() => go("Data Verification")} />
-        <Metric icon={<ShieldCheck />} label="Awaiting manual review" value={(s.possible_duplicates || 0) + (s.contact_conflicts || 0) + (s.needs_review_clubs || 0)} note={`${fmtN(s.contact_conflicts)} contact conflicts · ${fmtN(s.needs_review_clubs)} new clubs`} onClick={() => go("Data Verification")} />
+        <Metric icon={<AlertTriangle />} label="Potential duplicates" value={(s.possible_duplicates || 0) + (s.duplicate_pairs || 0)} note={`${fmtN(s.possible_duplicates)} from sources · ${fmtN(s.duplicate_pairs)} in the database`} onClick={() => go("Data Verification")} />
+        <Metric icon={<ShieldCheck />} label="Awaiting manual review" value={(s.possible_duplicates || 0) + (s.duplicate_pairs || 0) + (s.contact_conflicts || 0) + (s.needs_review_clubs || 0)} note={`${fmtN(s.contact_conflicts)} contact conflicts · ${fmtN(s.needs_review_clubs)} new clubs`} onClick={() => go("Data Verification")} />
         <Metric icon={<RefreshCw />} label="Contact details added or refreshed" value={s.contact_updates} note="From source evidence" onClick={() => go("Contact Intelligence")} />
         <Metric icon={<Database />} label="Sources working" value={`${s.sources_integrated ?? 0} / ${s.sources_total ?? 0}`} note={`${fmtN(s.source_records)} source records · ${fmtN(s.runs)} scans`} onClick={() => go("Sources")} />
       </div>
@@ -627,13 +627,14 @@ function Verification({ api, stats, openClub, onError, onChange, go }: { api: Ap
     <>
       <Heading eyebrow="REVIEW QUEUE" title="Data Verification" sub="Decisions the system won't make on its own: uncertain matches, conflicting contacts and new organisations from lower-trust sources." />
       <div className="metrics">
-        <Metric icon={<AlertTriangle />} label="Possible duplicates" value={stats.possible_duplicates} />
+        <Metric icon={<AlertTriangle />} label="Possible duplicates" value={(stats.possible_duplicates || 0) + (stats.duplicate_pairs || 0)} note={`${fmtN(stats.possible_duplicates)} from sources · ${fmtN(stats.duplicate_pairs)} within the database`} />
         <Metric icon={<Mail />} label="Contact conflicts" value={stats.contact_conflicts} />
         <Metric icon={<Compass />} label="New clubs needing review" value={stats.needs_review_clubs} />
         <Metric icon={<CircleAlert />} label="Never verified by a source" value={stats.needs_verification} onClick={() => go("National Club Directory", { verified: "never" })} />
       </div>
-      <h2 className="section-title">Possible duplicates</h2>
+      <h2 className="section-title">Possible duplicates from sources</h2>
       {!d ? <Skeleton rows={3} /> : <PossibleQueue rows={d.possible.rows} api={api} onDone={() => { load(); onChange(); }} onError={onError} openClub={openClub} />}
+      <DuplicatePairs rows={d?.dupes?.rows} api={api} openClub={openClub} onError={onError} onDone={() => { load(); onChange(); }} />
       <ConflictQueue rows={d?.conflicts.rows} api={api} openClub={openClub} onError={onError} onDone={() => { load(); onChange(); }} />
       <article className="panel">
         <h2>New organisations from lower-trust sources</h2>
@@ -652,6 +653,40 @@ function Verification({ api, stats, openClub, onError, onChange, go }: { api: Ap
         ) : <Empty title="Nothing waiting" />}
       </article>
     </>
+  );
+}
+
+function DuplicatePairs({ rows, api, openClub, onError, onDone }: { rows?: any[]; api: Api; openClub: (id: string) => void; onError: (m: string) => void; onDone: () => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  async function decide(id: string, decision: string, keep?: string) {
+    setBusy(id);
+    try { await api("/api/discovery", { method: "POST", body: JSON.stringify({ action: "resolve_duplicate", pair_id: id, decision, keep_id: keep }) }); onDone(); }
+    catch (e: any) { onError(e.message); } finally { setBusy(null); }
+  }
+  const side = (c: Club) => (
+    <div><button className="link strong" onClick={() => openClub(c.id)}>{c.club_name}</button>
+      <small>{[c.sport, c.suburb, c.postcode, c.state].filter(Boolean).join(" · ")}</small>
+      <small>{[c.website_url, c.contact_email, c.phone].filter(Boolean).join(" · ") || "No contact details on file"}</small>
+      <small className="muted">{c.origin === "discovered" ? "Newly discovered" : "Original database"} · {c.good_sports_status || "Not in Good Sports"}{c.abn ? ` · ABN ${c.abn}` : ""}</small></div>
+  );
+  return (
+    <article className="panel">
+      <h2>Duplicate records in the database</h2>
+      <p className="muted">Pairs of existing records that look like the same organisation. Merging keeps one record, fills its blanks from the other and marks the other as merged. Nothing is deleted.</p>
+      {!rows ? <Skeleton rows={3} /> : rows.length ? (
+        <div className="review-list">
+          {rows.map((r) => (
+            <div className="panel review" key={r.id}>
+              <div className="pair">{side(r.a)}<div className="score-chip">{Math.round(r.similarity * 100)}<small>similar</small></div>{side(r.b)}</div>
+              <div className="actions">
+                <button className="primary" disabled={busy === r.id} onClick={() => decide(r.id, "merge", r.a.origin === "legacy_import" || r.b.origin !== "legacy_import" ? r.a.id : r.b.id)}>Same organisation – merge</button>
+                <button className="outline" disabled={busy === r.id} onClick={() => decide(r.id, "distinct")}>Different organisations</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : <Empty title="No duplicate records waiting" />}
+    </article>
   );
 }
 

@@ -52,6 +52,9 @@ export async function runScan(db: Db, sourceId: string, trigger: 'manual' | 'sch
       if (Object.values(batch).reduce((x, y) => x + y, 0) - (batch.contact_updates || 0) < 250) break;
     }
     await db.rpc('refresh_run_totals', { p_run_id: run.id });
+    // New records can reveal duplicates already in the database; scores pick up new contact details.
+    await db.rpc('detect_duplicate_clubs', { p_min_similarity: 0.8 });
+    await db.rpc('refresh_club_scores');
     const now = new Date().toISOString();
     await db.from('source_runs').update({
       status: 'succeeded', completed_at: now, records_seen: records.length,
