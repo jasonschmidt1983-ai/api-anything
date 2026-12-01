@@ -1,32 +1,797 @@
 "use client";
-import {useEffect,useMemo,useState,type FormEvent} from "react";
-import {createClient,type Session} from "@supabase/supabase-js";
-import {Activity,KeyRound,ArrowLeft,ArrowUpRight,Building2,CheckCircle2,ChevronRight,CircleAlert,Database,ExternalLink,Filter,Globe2,LayoutDashboard,LogOut,Search,ShieldCheck,Sparkles,Target,Trophy,Users} from "lucide-react";
-type Club={id:string;club_name:string;sport:string|null;state:string|null;lga:string|null;suburb:string|null;postcode:string|null;good_sports_status:string|null;activity_status:string|null;organisation_type:string|null;website_url:string|null;contact_email:string|null;phone:string|null;junior_participation:boolean|null;last_enriched_at:string|null;score:any;assignment:any};
-const url=process.env.NEXT_PUBLIC_SUPABASE_URL||"",key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY||"",supabase=url&&key?createClient(url,key):null;
-export default function Home(){
- const [session,setSession]=useState<Session|null>(null),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[newPw,setNewPw]=useState(""),[newPw2,setNewPw2]=useState(""),[message,setMessage]=useState(""),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[data,setData]=useState<any>(null),[tab,setTab]=useState("Overview"),[search,setSearch]=useState(""),[sport,setSport]=useState("All sports"),[status,setStatus]=useState("All statuses"),[selected,setSelected]=useState<Club|null>(null),[detail,setDetail]=useState<any>(null);
- useEffect(()=>{if(!supabase){setMessage("Configure the Supabase public URL and anon key.");setLoading(false);return;}supabase.auth.getSession().then(({data})=>{setSession(data.session);setLoading(false)});const {data:sub}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s));return()=>sub.subscription.unsubscribe()},[]);
- async function load(s:Session){setBusy(true);setMessage("");try{const r=await fetch("/api/dashboard",{headers:{Authorization:"Bearer "+s.access_token},cache:"no-store"});const j=await r.json();if(!r.ok)throw Error(j.error);setData(j)}catch(e:any){setMessage(e.message)}finally{setBusy(false)}}
- useEffect(()=>{if(session)load(session);else setData(null)},[session]);
- async function signIn(e:FormEvent){e.preventDefault();if(!supabase)return;setMessage("");const {error}=await supabase.auth.signInWithPassword({email,password});if(error)setMessage(error.message==="Invalid login credentials"?"That email and password don't match. If you haven't set a password yet, use the email link instead.":error.message);}
- async function sendLink(){if(!supabase)return;if(!email){setMessage("Enter your email address first.");return;}const {error}=await supabase.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin}});setMessage(error?(error.status===429?"Too many sign-in emails were sent. Wait about an hour, then try once.":error.message):"Check your email for a secure sign-in link.");}
- async function savePassword(e:FormEvent){e.preventDefault();if(!supabase)return;if(newPw.length<8){setMessage("Use at least 8 characters.");return;}if(newPw!==newPw2){setMessage("The two passwords don't match.");return;}setBusy(true);const {error}=await supabase.auth.updateUser({password:newPw});setBusy(false);if(error)setMessage(error.message);else{setNewPw("");setNewPw2("");setMessage("Password saved. Next time, sign in with your email and this password.");}}
- async function openClub(c:Club){setSelected(c);setDetail(null);setTab("My clubs");if(!session)return;setBusy(true);try{const r=await fetch("/api/dashboard?club_id="+c.id,{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});const j=await r.json();if(!r.ok)throw Error(j.error);setDetail(j)}catch(e:any){setMessage(e.message)}finally{setBusy(false)}}
- const clubs:Club[]=data?.clubs||[],stats=data?.stats||{},sports=useMemo(()=>["All sports",...Array.from(new Set(clubs.map(c=>c.sport).filter(Boolean) as string[])).sort()],[clubs]),filtered=useMemo(()=>clubs.filter(c=>(c.club_name+" "+(c.sport||"")+" "+(c.suburb||"")).toLowerCase().includes(search.toLowerCase())&&(sport==="All sports"||c.sport===sport)&&(status==="All statuses"||c.good_sports_status===status)),[clubs,search,sport,status]);
- if(loading)return <main className="center"><div className="spinner"/>Loading workspace…</main>;
- if(!session)return <main className="login"><section className="login-card"><div className="logo"><Trophy/></div><p className="eyebrow">AUSTRALIAN SPORT · CLUB INTELLIGENCE</p><h1>Know your clubs.</h1><p className="muted">Understand your sporting community. Identify opportunities. Make better connections.</p><form onSubmit={signIn}><label htmlFor="email">Email address</label><input id="email" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" required/><label htmlFor="password">Password</label><input id="password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/><button className="primary">Sign in</button></form><button type="button" className="link email-link" onClick={sendLink}>No password yet? Email me a sign-in link</button>{message&&<p className="notice">{message}</p>}<small>Private workspace · approved accounts only</small></section></main>;
- const old=clubs.filter(c=>c.good_sports_status==="Old Accredited").length,reg=clubs.filter(c=>c.good_sports_status==="Registered").length,gold=clubs.filter(c=>c.good_sports_status==="Gold Accredited").length;
- return <main className="shell"><aside className="sidebar"><div className="brand"><div className="logo"><Trophy/></div><div><b>SPORTING CLUB</b><strong>INTELLIGENCE</strong></div></div><p className="side-label">WORKSPACE</p>{[{n:"Overview",i:LayoutDashboard},{n:"My clubs",i:Users},{n:"Intelligence",i:Sparkles},{n:"Sources",i:Database}].map(x=><button key={x.n} onClick={()=>{setTab(x.n);setSelected(null)}} className={"nav "+(tab===x.n?"active":"")}><x.i size={17}/>{x.n}</button>)}<div className="side-bottom"><span>{session.user.email}</span><button className={"nav "+(tab==="Account"?"active":"")} onClick={()=>{setTab("Account");setSelected(null);setMessage("")}}><KeyRound size={16}/> Set password</button><button className="nav" onClick={()=>supabase?.auth.signOut()}><LogOut size={16}/> Sign out</button></div></aside>
- <section className="main"><header className="top"><span>Workspace　›　{selected?.club_name||tab}</span><b>● ACT PILOT</b></header><div className="content">
- {selected&&detail?<><button className="back" onClick={()=>{setSelected(null);setDetail(null)}}><ArrowLeft size={15}/> Back to clubs</button><div className="heading"><div><p className="eyebrow">CLUB PROFILE · ACT PORTFOLIO</p><h1>{selected.club_name}</h1><p className="muted">{[selected.sport,selected.suburb,selected.state].filter(Boolean).join(" · ")}</p></div><span className="pill">{selected.good_sports_status||"Status unknown"}</span></div><div className="detail-grid"><article className="panel"><h3>Club information</h3>{[["Sport",selected.sport],["Location",[selected.suburb,selected.postcode,selected.state].filter(Boolean).join(" ")],["Organisation type",selected.organisation_type],["Activity",selected.activity_status],["Junior participation",selected.junior_participation===null?"Not recorded":selected.junior_participation?"Yes":"No"],["Website",selected.website_url],["Public email",selected.contact_email],["Phone",selected.phone]].map(([k,v])=><div className="detail" key={k}><span>{k}</span><b>{v||"Not recorded"}{k==="Website"&&v?<a href={String(v)} target="_blank" rel="noreferrer"><ExternalLink size={13}/></a>:null}</b></div>)}</article><article className="panel"><h3>Priority score</h3><div className="score">{detail.score?.total_score??"—"}<small>/100</small></div><p className="muted">{detail.score?.priority_band||"Not scored"}</p><h3>Evidence sources</h3>{detail.links?.length?detail.links.map((l:any)=><a className="evidence" href={l.source_url} target="_blank" rel="noreferrer" key={l.id}>{l.source_registry?.source_name||"Source"} ↗</a>):<p className="muted">No linked sources yet.</p>}</article><article className="panel"><h3>Opportunities</h3>{detail.opportunities?.length?detail.opportunities.map((o:any)=><p key={o.id}><b>{o.title}</b><br/><small>{o.opportunity_type} · {o.status}</small></p>):<p className="muted">No opportunities recorded yet.</p>}</article><article className="panel"><h3>Engagement history</h3>{detail.activities?.length?detail.activities.map((a:any)=><p key={a.id}><b>{a.activity_type}</b><br/><small>{a.outcome||a.notes||"Activity logged"}</small></p>):<p className="muted">No engagement activities recorded yet.</p>}</article></div></>
- :tab==="Overview"?<><div className="heading"><div><p className="eyebrow">YOUR SPORTING COMMUNITY</p><h1>Good evening.</h1><p className="muted">Here’s the current picture of your ACT club portfolio.</p></div><button className="outline" onClick={()=>session&&load(session)}>↻ Refresh</button></div><div className="metrics"><Metric icon={<Users/>} label="My clubs" value={stats.portfolio??"—"} note="Assigned to your portfolio"/><Metric icon={<Trophy/>} label="Sports represented" value={stats.sports??"—"} note="Across your club portfolio"/><Metric icon={<Database/>} label="Registered sources" value={stats.sources??"—"} note={(stats.enabledSources??0)+" enabled for scanning"}/><Metric icon={<Target/>} label="Opportunities" value={stats.opportunities??"—"} note="Recorded in database"/></div><div className="two"><article className="panel"><h2>Good Sports snapshot</h2><p className="muted">Accreditation status across your portfolio</p><Bar label="Old Accredited" n={old} total={clubs.length}/><Bar label="Registered" n={reg} total={clubs.length}/><Bar label="Gold Accredited" n={gold} total={clubs.length}/><Bar label="Other / Accredited" n={clubs.length-old-reg-gold} total={clubs.length}/></article><article className="panel"><h2>Data quality</h2><p className="muted">Information still needing research</p><div className="quality">{clubs.filter(c=>!c.website_url).length}<small> clubs without a website recorded</small></div><div className="quality">{clubs.filter(c=>!c.contact_email).length}<small> clubs without a public email</small></div><div className="quality">{clubs.filter(c=>!c.last_enriched_at).length}<small> clubs not yet enriched</small></div></article></div><article className="panel"><div className="panel-head"><div><h2>Priority clubs</h2><p className="muted">Highest provisional scores</p></div><button className="link" onClick={()=>setTab("My clubs")}>View all　›</button></div><ClubTable clubs={[...clubs].sort((a,b)=>(b.score?.total_score||0)-(a.score?.total_score||0)).slice(0,6)} open={openClub}/></article></>
- :tab==="My clubs"?<><div className="heading"><div><p className="eyebrow">YOUR ACT PORTFOLIO</p><h1>My clubs</h1><p className="muted">{filtered.length} of {clubs.length} clubs shown</p></div></div><div className="filters"><div className="search"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search clubs, sports or suburbs"/></div><select value={sport} onChange={e=>setSport(e.target.value)}>{sports.map(s=><option key={s}>{s}</option>)}</select><select value={status} onChange={e=>setStatus(e.target.value)}><option>All statuses</option>{["Old Accredited","Registered","Accredited","Gold Accredited"].map(s=><option key={s}>{s}</option>)}</select><Filter size={16}/></div><article className="panel"><ClubTable clubs={filtered} open={openClub}/></article></>
- :tab==="Account"?<><div className="heading"><div><p className="eyebrow">YOUR ACCOUNT</p><h1>Set password</h1><p className="muted">Choose a password so you can sign in without waiting for an email.</p></div></div><article className="panel account"><form onSubmit={savePassword}><label htmlFor="newpw">New password</label><input id="newpw" type="password" autoComplete="new-password" minLength={8} value={newPw} onChange={e=>setNewPw(e.target.value)} required/><label htmlFor="newpw2">Type it again</label><input id="newpw2" type="password" autoComplete="new-password" minLength={8} value={newPw2} onChange={e=>setNewPw2(e.target.value)} required/><button className="primary">Save password</button></form></article></>
- :tab==="Intelligence"?<><div className="heading"><div><p className="eyebrow">INSIGHTS & OPPORTUNITIES</p><h1>Club intelligence</h1><p className="muted">Turn evidence into practical development priorities.</p></div></div><div className="metrics"><Metric icon={<Target/>} label="Re-engagement prospects" value={old} note="Old Accredited status"/><Metric icon={<Users/>} label="Registered clubs" value={reg} note="Potential progression"/><Metric icon={<CheckCircle2/>} label="Gold clubs" value={gold} note="Potential peer leaders"/><Metric icon={<Globe2/>} label="Website coverage" value={clubs.filter(c=>c.website_url).length} note="Clubs with a website"/></div><div className="two"><article className="panel"><h2>Development lenses</h2>{["Good Sports re-engagement","Volunteer recruitment and retention","Junior participation","Inclusion and accessibility","Grants and funding","Facilities and infrastructure","Community partnerships"].map(x=><p className="lens" key={x}><Sparkles size={15}/>{x}</p>)}</article><article className="panel"><h2>AI-assisted intelligence</h2><p className="muted">Future capability: identify patterns, surface relevant grants, flag stale evidence and prepare engagement briefs. Suggestions will cite their sources and require human review.</p><span className="pill">Planned capability</span></article></div></>
- :<><div className="heading"><div><p className="eyebrow">DISCOVERY & PROVENANCE</p><h1>Sources</h1><p className="muted">Where club intelligence comes from.</p></div></div><div className="metrics"><Metric icon={<Database/>} label="Registered sources" value={stats.sources??"—"} note="Directories and registers"/><Metric icon={<CheckCircle2/>} label="Enabled" value={stats.enabledSources??"—"} note="Approved for scanning"/><Metric icon={<CircleAlert/>} label="Awaiting review" value={stats.reviewRecords??"—"} note="Unmatched or unverified"/><Metric icon={<ShieldCheck/>} label="Matched records" value={stats.matchedRecords??"—"} note="Linked to clubs"/></div><article className="panel"><div className="panel-head"><div><h2>Source register</h2><p className="muted">Scanning remains disabled pending terms and method checks.</p></div></div>{(data?.sources||[]).map((s:any)=><div className="source-row" key={s.id}><div><b>{s.source_name}</b><small>{s.source_type} · {s.region}</small></div><a href={s.base_url} target="_blank" rel="noreferrer">Open source ↗</a><span>{s.enabled?"Enabled":"Review required"}</span></div>)}</article><article className="panel"><h2>Recent source runs</h2>{data?.runs?.length?data.runs.map((r:any)=><p key={r.id}>{r.status} · {new Date(r.started_at).toLocaleString("en-AU")}</p>):<p className="muted">No automated source runs recorded yet.</p>}</article></>}
- {message&&<div className="notice">{message}</div>}{busy&&<div className="busy">Loading…</div>}</div></section></main>
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createClient, type Session } from "@supabase/supabase-js";
+import {
+  Activity, AlertTriangle, ArrowLeft, BarChart3, Building2, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, Compass, Database,
+  Download, ExternalLink, FileText, Filter, Globe2, KeyRound, LayoutDashboard, LogOut, Mail, MapPin, Phone, Play, RefreshCw, Search,
+  ShieldCheck, Sparkles, Target, Trophy, Users, X,
+} from "lucide-react";
+
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "", key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+const supabase = url && key ? createClient(url, key) : null;
+
+type Api = <T = any>(path: string, init?: RequestInit) => Promise<T>;
+type Club = Record<string, any>;
+
+const SECTIONS = [
+  { n: "Overview", i: LayoutDashboard },
+  { n: "National Club Directory", i: Building2 },
+  { n: "Club Discovery", i: Compass },
+  { n: "My Portfolio", i: Users },
+  { n: "Contact Intelligence", i: Mail },
+  { n: "Data Verification", i: ShieldCheck },
+  { n: "Sources", i: Database },
+  { n: "Opportunities", i: Target },
+  { n: "Reports", i: BarChart3 },
+] as const;
+
+const CLASS_LABELS: Record<string, string> = {
+  grassroots_club: "Grassroots club", junior_club: "Junior club", senior_club: "Senior club", junior_senior_club: "Junior & senior club",
+  womens_club: "Women's club", inclusive_organisation: "Inclusive organisation", state_sporting_organisation: "State sporting organisation",
+  regional_association: "Regional association", local_association: "Local association", league_competition: "League / competition",
+  sporting_facility: "Sporting facility", community_organisation: "Community / licensed venue", school_program: "School program",
+  inactive_dissolved: "Inactive / dissolved", unclassified: "Unclassified",
+};
+const ACCESS_LABELS: Record<string, string> = {
+  integrated: "Integrated", accessible_not_integrated: "Accessible – not yet integrated", requires_permission: "Needs permission / API key",
+  blocked: "Blocked", not_club_level: "Not club-level", untested: "Not yet tested", retired: "Retired",
+};
+const FIELD_LABELS: Record<string, string> = { website_url: "Website", contact_email: "Email", phone: "Phone", facebook_url: "Facebook", instagram_url: "Instagram" };
+const fmtDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" }) : "—");
+const fmtN = (v: any) => (typeof v === "number" ? v.toLocaleString("en-AU") : v ?? "—");
+const place = (c: Club) => [c.suburb, c.postcode, c.state].filter(Boolean).join(" ") || c.lga || "Location not recorded";
+const href = (u?: string | null) => (!u ? "#" : /^https?:/i.test(u) ? u : `https://${u}`);
+
+export default function Home() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [email, setEmail] = useState(""), [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
+  const [tab, setTab] = useState<string>("Overview");
+  const [clubId, setClubId] = useState<string | null>(null);
+  const [preset, setPreset] = useState<Record<string, string> | null>(null);
+  const [overview, setOverview] = useState<any>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!supabase) { setMessage("Configure the Supabase public URL and anon key."); setLoading(false); return; }
+    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false); });
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  const api: Api = useCallback(async (path, init) => {
+    const { data } = await supabase!.auth.getSession();
+    const token = data.session?.access_token || session?.access_token || "";
+    const r = await fetch(path, { ...init, cache: "no-store", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", ...(init?.headers || {}) } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `Request failed (${r.status})`);
+    return j;
+  }, [session]);
+
+  const loadOverview = useCallback(() => { api("/api/overview").then(setOverview).catch((e) => setMessage(e.message)); }, [api]);
+  useEffect(() => { if (session) loadOverview(); else setOverview(null); }, [session, loadOverview]);
+
+  const go = (t: string, p?: Record<string, string>) => { setTab(t); setClubId(null); setPreset(p || null); setMessage(""); setMenuOpen(false); window.scrollTo(0, 0); };
+  const openClub = (id: string) => { setClubId(id); window.scrollTo(0, 0); };
+
+  async function signIn(e: FormEvent) {
+    e.preventDefault(); if (!supabase) return; setMessage("");
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) setMessage(error.message === "Invalid login credentials" ? "That email and password don't match. If you haven't set a password yet, use the email link instead." : error.message);
+  }
+  async function sendLink() {
+    if (!supabase) return; if (!email) { setMessage("Enter your email address first."); return; }
+    const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin } });
+    setMessage(error ? (error.status === 429 ? "Too many sign-in emails were sent. Wait about an hour, then try once." : error.message) : "Check your email for a secure sign-in link.");
+  }
+
+  if (loading) return <main className="center"><div className="spinner" />Loading workspace…</main>;
+  if (!session) return (
+    <main className="login"><section className="login-card">
+      <div className="logo"><Trophy /></div>
+      <p className="eyebrow">AUSTRALIAN SPORT · CLUB INTELLIGENCE</p>
+      <h1>Know your clubs.</h1>
+      <p className="muted">Find the clubs you don't know yet. Keep the ones you do up to date.</p>
+      <form onSubmit={signIn}>
+        <label htmlFor="email">Email address</label>
+        <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required />
+        <label htmlFor="password">Password</label>
+        <input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <button className="primary">Sign in</button>
+      </form>
+      <button type="button" className="link email-link" onClick={sendLink}>No password yet? Email me a sign-in link</button>
+      {message && <p className="notice">{message}</p>}
+      <small>Private workspace · approved accounts only</small>
+    </section></main>
+  );
+
+  const stats = overview?.stats || {};
+  const badge = (t: string) => t === "Club Discovery" ? stats.discovered : t === "Data Verification" ? (stats.possible_duplicates || 0) + (stats.contact_conflicts || 0) + (stats.needs_review_clubs || 0) || null : null;
+
+  return (
+    <main className="shell">
+      <aside className={"sidebar" + (menuOpen ? " open" : "")}>
+        <div className="brand"><div className="logo"><Trophy /></div><div><b>SPORTING CLUB</b><strong>INTELLIGENCE</strong></div></div>
+        <p className="side-label">WORKSPACE</p>
+        <nav>
+          {SECTIONS.map((x) => (
+            <button key={x.n} onClick={() => go(x.n)} className={"nav " + (tab === x.n ? "active" : "")}>
+              <x.i size={17} /><span>{x.n}</span>{badge(x.n) ? <em className="nav-badge">{fmtN(badge(x.n))}</em> : null}
+            </button>
+          ))}
+        </nav>
+        <div className="side-bottom">
+          <span>{session.user.email}</span>
+          <button className={"nav " + (tab === "Account Management" ? "active" : "")} onClick={() => go("Account Management")}><KeyRound size={16} /> Account management</button>
+          <button className="nav" onClick={() => supabase?.auth.signOut()}><LogOut size={16} /> Sign out</button>
+        </div>
+      </aside>
+      <section className="main">
+        <header className="top">
+          <button className="menu-btn" aria-label="Open menu" onClick={() => setMenuOpen(!menuOpen)}><LayoutDashboard size={18} /></button>
+          <span>Workspace › {clubId ? "Club profile" : tab}</span>
+          <b>● NSW & ACT FOCUS · {fmtN(stats.total)} ORGANISATIONS</b>
+        </header>
+        <div className="content">
+          {message && <div className="notice" role="alert">{message}<button className="icon" onClick={() => setMessage("")} aria-label="Dismiss"><X size={14} /></button></div>}
+          {clubId ? <ClubProfile api={api} id={clubId} back={() => setClubId(null)} onError={setMessage} />
+            : tab === "Overview" ? <Overview data={overview} reload={loadOverview} go={go} openClub={openClub} />
+            : tab === "National Club Directory" ? <Directory api={api} options={overview?.options} preset={preset} openClub={openClub} onError={setMessage} />
+            : tab === "Club Discovery" ? <Discovery api={api} openClub={openClub} onError={setMessage} onChange={loadOverview} />
+            : tab === "My Portfolio" ? <Portfolio api={api} openClub={openClub} onError={setMessage} />
+            : tab === "Contact Intelligence" ? <ContactIntel api={api} stats={stats} openClub={openClub} onError={setMessage} onChange={loadOverview} go={go} />
+            : tab === "Data Verification" ? <Verification api={api} stats={stats} openClub={openClub} onError={setMessage} onChange={loadOverview} go={go} />
+            : tab === "Sources" ? <Sources api={api} onError={setMessage} onChange={loadOverview} />
+            : tab === "Opportunities" ? <Opportunities stats={stats} go={go} />
+            : tab === "Reports" ? <Reports api={api} stats={stats} options={overview?.options} onError={setMessage} />
+            : <Account onMessage={setMessage} />}
+        </div>
+      </section>
+    </main>
+  );
 }
-function Metric({icon,label,value,note}:any){return <article className="metric"><div className="metric-icon">{icon}</div><span>{label}</span><strong>{value}</strong><small>{note}</small></article>}
-function Bar({label,n,total}:any){return <div className="bar"><div><span>{label}</span><b>{n}</b></div><div className="track"><i style={{width:(total?n/total*100:0)+'%'}}/></div></div>}
-function ClubTable({clubs,open}:any){return <div className="table"><div className="thead"><span>CLUB</span><span>SPORT</span><span>GOOD SPORTS</span><span>SCORE</span><span/></div>{clubs.map((c:Club)=><button className="tr" key={c.id} onClick={()=>open(c)}><span><b>{c.club_name}</b><small>{[c.suburb,c.state].filter(Boolean).join(", ")||"Location not recorded"}</small></span><span>{c.sport||"—"}</span><span>{c.good_sports_status||"Unknown"}</span><b>{c.score?.total_score??"—"}</b><ChevronRight size={15}/></button>)}</div>}
+
+/* ---------------------------------------------------------------- shared bits */
+function Heading({ eyebrow, title, sub, children }: { eyebrow: string; title: string; sub?: ReactNode; children?: ReactNode }) {
+  return <div className="heading"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1>{sub && <p className="muted">{sub}</p>}</div>{children && <div className="heading-actions">{children}</div>}</div>;
+}
+function Metric({ icon, label, value, note, onClick, tone }: { icon: ReactNode; label: string; value: any; note?: string; onClick?: () => void; tone?: "gold" | "green" | "red" }) {
+  const C: any = onClick ? "button" : "article";
+  return <C className={"metric" + (onClick ? " clickable" : "") + (tone ? " tone-" + tone : "")} onClick={onClick}><div className="metric-icon">{icon}</div><span>{label}</span><strong>{fmtN(value)}</strong>{note && <small>{note}</small>}</C>;
+}
+function Bar({ label, n, total, onClick }: { label: string; n: number; total: number; onClick?: () => void }) {
+  return <button className="bar" onClick={onClick} disabled={!onClick}><div><span>{label}</span><b>{fmtN(n)}</b></div><div className="track"><i style={{ width: (total ? Math.max(1, (n / total) * 100) : 0) + "%" }} /></div></button>;
+}
+function Pill({ children, tone }: { children: ReactNode; tone?: string }) { return <span className={"pill " + (tone || "")}>{children}</span>; }
+function ContactDots({ c }: { c: Club }) {
+  return <span className="dots" title="Website · Email · Phone"><i className={c.website_url ? "on" : ""}><Globe2 size={12} /></i><i className={c.contact_email ? "on" : ""}><Mail size={12} /></i><i className={c.phone ? "on" : ""}><Phone size={12} /></i></span>;
+}
+function Empty({ title, children }: { title: string; children?: ReactNode }) { return <div className="empty"><b>{title}</b>{children && <p className="muted">{children}</p>}</div>; }
+function Skeleton({ rows = 6 }: { rows?: number }) { return <div className="skeleton">{Array.from({ length: rows }).map((_, i) => <i key={i} />)}</div>; }
+function originPill(c: Club) {
+  if (c.origin === "discovered") return <Pill tone={c.record_status === "needs_review" ? "amber" : "green"}>{c.record_status === "needs_review" ? "New · needs review" : "Newly discovered"}</Pill>;
+  return null;
+}
+
+function ClubTable({ rows, openClub, showScore = true }: { rows: Club[]; openClub: (id: string) => void; showScore?: boolean }) {
+  return (
+    <div className="table" role="table">
+      <div className="thead" role="row"><span>ORGANISATION</span><span>SPORT</span><span>TYPE</span><span>GOOD SPORTS</span><span>CONTACT</span>{showScore && <span>SCORE</span>}<span /></div>
+      {rows.map((c) => (
+        <button className="tr" key={c.id} onClick={() => openClub(c.id)} role="row">
+          <span className="cell-main"><b>{c.club_name}</b><small><MapPin size={11} /> {place(c)} {originPill(c)}</small></span>
+          <span>{c.sport || "—"}</span>
+          <span><small className="type">{CLASS_LABELS[c.organisation_class] || "—"}</small></span>
+          <span>{c.good_sports_status || <em className="muted-em">Not in Good Sports</em>}</span>
+          <span><ContactDots c={c} /></span>
+          {showScore && <b>{c.total_score ?? "—"}</b>}
+          <ChevronRight size={15} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- overview */
+function Overview({ data, reload, go, openClub }: { data: any; reload: () => void; go: (t: string, p?: Record<string, string>) => void; openClub: (id: string) => void }) {
+  if (!data) return <><Heading eyebrow="YOUR SPORTING COMMUNITY" title="Overview" /><Skeleton rows={8} /></>;
+  const s = data.stats;
+  const hour = new Date().getHours();
+  const total = s.total || 0;
+  return (
+    <>
+      <Heading eyebrow="NATIONAL CLUB INTELLIGENCE" title={hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening."}
+        sub={<>Every known organisation, what discovery has found, and what still needs checking. {s.last_run_at ? `Last source scan ${fmtDate(s.last_run_at)}.` : ""}</>}>
+        <button className="outline" onClick={reload}><RefreshCw size={14} /> Refresh</button>
+      </Heading>
+      <div className="metrics">
+        <Metric icon={<Building2 />} label="Total known organisations" value={s.total} note={`${fmtN(s.grassroots)} grassroots clubs`} onClick={() => go("National Club Directory")} />
+        <Metric icon={<Compass />} label="Newly discovered" value={s.discovered} note="Not in the original database" tone="gold" onClick={() => go("Club Discovery")} />
+        <Metric icon={<CheckCircle2 />} label="Clubs with contact details" value={total - (s.no_contact || 0)} note={`${fmtN(s.verified_contacts)} with source-evidenced contacts`} tone="green" onClick={() => go("National Club Directory", { contact: "partial_or_complete" })} />
+        <Metric icon={<CircleAlert />} label="Need contact verification" value={s.needs_verification} note="Never confirmed by a source" tone="red" onClick={() => go("National Club Directory", { verified: "never" })} />
+      </div>
+      <div className="metrics">
+        <Metric icon={<AlertTriangle />} label="Potential duplicates" value={s.possible_duplicates} note="Awaiting a match decision" onClick={() => go("Data Verification")} />
+        <Metric icon={<ShieldCheck />} label="Awaiting manual review" value={(s.possible_duplicates || 0) + (s.contact_conflicts || 0) + (s.needs_review_clubs || 0)} note={`${fmtN(s.contact_conflicts)} contact conflicts · ${fmtN(s.needs_review_clubs)} new clubs`} onClick={() => go("Data Verification")} />
+        <Metric icon={<RefreshCw />} label="Contact details added or refreshed" value={s.contact_updates} note="From source evidence" onClick={() => go("Contact Intelligence")} />
+        <Metric icon={<Database />} label="Sources working" value={`${s.sources_integrated ?? 0} / ${s.sources_total ?? 0}`} note={`${fmtN(s.source_records)} source records · ${fmtN(s.runs)} scans`} onClick={() => go("Sources")} />
+      </div>
+      <div className="two">
+        <article className="panel">
+          <h2>Clubs by state and territory</h2><p className="muted">Known organisations, with newly discovered in brackets</p>
+          {(s.by_state || []).map((r: any) => <Bar key={r.state} label={`${r.state}${r.discovered ? ` (+${fmtN(r.discovered)} new)` : ""}`} n={r.n} total={total} onClick={() => go("National Club Directory", { state: r.state })} />)}
+          <h2 className="mt">Good Sports status</h2>
+          {(s.by_good_sports || []).map((r: any) => <Bar key={r.status} label={r.status} n={r.n} total={total} onClick={() => go("National Club Directory", { good_sports: r.status === "Not in Good Sports" ? "none" : r.status })} />)}
+        </article>
+        <article className="panel">
+          <h2>Top sports</h2><p className="muted">Across every known organisation</p>
+          {(s.by_sport || []).slice(0, 12).map((r: any) => <Bar key={r.sport} label={r.sport} n={r.n} total={s.by_sport[0]?.n || 1} onClick={r.sport === "Not recorded" ? undefined : () => go("National Club Directory", { sport: r.sport })} />)}
+        </article>
+      </div>
+      <div className="two">
+        <article className="panel">
+          <div className="panel-head"><div><h2>Latest discoveries</h2><p className="muted">Organisations found in sources that weren't in the database</p></div><button className="link" onClick={() => go("Club Discovery")}>View all ›</button></div>
+          {data.recent?.length ? data.recent.map((c: Club) => (
+            <button key={c.id} className="list-row" onClick={() => openClub(c.id)}>
+              <span><b>{c.club_name}</b><small>{[c.sport, place(c)].filter(Boolean).join(" · ")}</small></span>
+              <small className="muted">{c.source_registry?.source_name}</small><ChevronRight size={14} />
+            </button>
+          )) : <Empty title="No discoveries yet">Run a source scan from the Sources page.</Empty>}
+        </article>
+        <article className="panel">
+          <h2>Organisation types</h2><p className="muted">Heuristic classification from name and source. Correct it on the club profile when wrong.</p>
+          {(s.by_class || []).map((r: any) => <Bar key={r.class} label={CLASS_LABELS[r.class] || r.class} n={r.n} total={total} onClick={() => go("National Club Directory", { class: r.class })} />)}
+        </article>
+      </div>
+      <article className="panel">
+        <div className="panel-head"><div><h2>Discovery activity</h2><p className="muted">Most recent source scans</p></div><button className="link" onClick={() => go("Sources")}>All sources ›</button></div>
+        <RunsTable runs={data.runs || []} />
+      </article>
+    </>
+  );
+}
+
+function RunsTable({ runs }: { runs: any[] }) {
+  if (!runs.length) return <Empty title="No scans recorded yet" />;
+  return (
+    <div className="table runs">
+      <div className="thead"><span>SOURCE</span><span>DATE</span><span>FOUND</span><span>NEW</span><span>MATCHED</span><span>CONTACTS UPDATED</span><span>POSSIBLE DUPES</span><span>STATUS</span></div>
+      {runs.map((r) => (
+        <div className="tr static" key={r.id}>
+          <span className="cell-main"><b>{r.source_registry?.source_name}</b><small>{r.trigger === "scheduled" ? "Scheduled" : "Manual"}{r.run_metadata?.loaded_by ? ` · ${r.run_metadata.loaded_by}` : ""}</small></span>
+          <span>{fmtDate(r.started_at)}</span><span>{fmtN(r.records_seen)}</span><b className="good">{fmtN(r.records_new)}</b><span>{fmtN(r.records_matched)}</span>
+          <span>{fmtN(r.records_contacts_updated)}</span><span>{fmtN(r.records_possible_duplicates)}</span>
+          <span>{r.status === "succeeded" ? <Pill tone="green">Succeeded</Pill> : r.status === "running" ? <Pill>Running</Pill> : <Pill tone="red" >{r.status}</Pill>}{r.error_message && <small className="err">{r.error_message}</small>}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- directory */
+const EMPTY_FILTERS = { q: "", state: "", sport: "", lga: "", suburb: "", good_sports: "", class: "", contact: "", verified: "", origin: "", record_status: "", sort: "name" };
+function useDebounced<T>(v: T, ms = 300) { const [d, setD] = useState(v); useEffect(() => { const t = setTimeout(() => setD(v), ms); return () => clearTimeout(t); }, [v, ms]); return d; }
+
+function Directory({ api, options, preset, openClub, onError }: { api: Api; options: any; preset: Record<string, string> | null; openClub: (id: string) => void; onError: (m: string) => void }) {
+  const [f, setF] = useState<Record<string, string>>(() => {
+    let saved: Record<string, string> = {};
+    try { saved = JSON.parse(sessionStorage.getItem("dir-filters") || "{}"); } catch { /* storage unavailable */ }
+    const p = preset ? { ...preset } : null;
+    if (p?.contact === "partial_or_complete") { p.contact = "any"; }
+    return { ...EMPTY_FILTERS, ...(p ? p : saved) };
+  });
+  const [page, setPage] = useState(0);
+  const [res, setRes] = useState<{ total: number; rows: Club[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const df = useDebounced(f);
+  const PAGE = 50;
+  useEffect(() => { try { sessionStorage.setItem("dir-filters", JSON.stringify(f)); } catch { /* ignore */ } }, [f]);
+  useEffect(() => { setPage(0); }, [df]);
+  useEffect(() => {
+    let live = true; setBusy(true);
+    const qs = new URLSearchParams(Object.entries(df).filter(([, v]) => v)); qs.set("limit", String(PAGE)); qs.set("offset", String(page * PAGE));
+    api(`/api/clubs?${qs}`).then((j) => { if (live) setRes(j); }).catch((e) => onError(e.message)).finally(() => live && setBusy(false));
+    return () => { live = false; };
+  }, [api, df, page, onError]);
+  const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value, ...(k === "state" ? { lga: "" } : {}) }));
+  const lgas = useMemo(() => (options?.lgas || []).filter((l: any) => !f.state || l.state === f.state), [options, f.state]);
+  const active = Object.entries(f).filter(([k, v]) => v && k !== "sort").length;
+  const pages = res ? Math.max(1, Math.ceil(res.total / PAGE)) : 1;
+  return (
+    <>
+      <Heading eyebrow="ALL KNOWN ORGANISATIONS" title="National Club Directory" sub={res ? `${fmtN(res.total)} organisations match${active ? ` ${active} filter${active > 1 ? "s" : ""}` : ""}` : "Loading…"}>
+        {active > 0 && <button className="outline" onClick={() => setF(EMPTY_FILTERS)}><X size={14} /> Clear filters</button>}
+      </Heading>
+      <div className="filters panel">
+        <div className="search wide"><Search size={16} /><input aria-label="Search clubs" value={f.q} onChange={set("q")} placeholder="Search name, suburb, postcode or LGA" /></div>
+        <Select label="State" value={f.state} onChange={set("state")} options={(options?.states || []).map((s: string) => [s, s])} />
+        <Select label="Sport" value={f.sport} onChange={set("sport")} options={(options?.sports || []).map((s: string) => [s, s])} />
+        <Select label="LGA" value={f.lga} onChange={set("lga")} options={lgas.map((l: any) => [l.lga, l.lga])} />
+        <label className="field"><span>Suburb / postcode</span><input value={f.suburb} onChange={set("suburb")} placeholder="e.g. Belconnen or 2617" /></label>
+        <Select label="Good Sports" value={f.good_sports} onChange={set("good_sports")} options={[["none", "Not in Good Sports"], ...(options?.good_sports || []).map((s: string) => [s, s])]} />
+        <Select label="Organisation type" value={f.class} onChange={set("class")} options={[["grassroots", "All grassroots clubs"], ["non_grassroots", "Not grassroots"], ...Object.entries(CLASS_LABELS).filter(([k]) => k !== "unclassified")]} />
+        <Select label="Contact details" value={f.contact} onChange={set("contact")} options={[["none", "No contact details"], ["partial", "Some contact details"], ["complete", "Website, email & phone"], ["has_email", "Has email"], ["has_phone", "Has phone"], ["has_website", "Has website"]]} />
+        <Select label="Last verified" value={f.verified} onChange={set("verified")} options={[["never", "Never verified"], ["30d", "In the last 30 days"], ["90d", "In the last 90 days"], ["stale", "Over a year ago"]]} />
+        <Select label="Origin" value={f.origin} onChange={set("origin")} options={[["legacy_import", "Original database"], ["discovered", "Newly discovered"]]} />
+        <Select label="Sort by" value={f.sort} onChange={set("sort")} options={[["name", "Name"], ["score", "Priority score"], ["recent", "Recently discovered"], ["verified", "Recently verified"]]} blank={false} />
+      </div>
+      <article className="panel flush">
+        {!res ? <Skeleton /> : res.rows.length ? <ClubTable rows={res.rows} openClub={openClub} /> : <Empty title="No organisations match these filters">Clear a filter or broaden the search.</Empty>}
+        {res && res.total > PAGE && (
+          <div className="pager">
+            <button className="outline" disabled={page === 0 || busy} onClick={() => setPage(page - 1)}><ChevronLeft size={14} /> Previous</button>
+            <span>Page {page + 1} of {fmtN(pages)}</span>
+            <button className="outline" disabled={page + 1 >= pages || busy} onClick={() => setPage(page + 1)}>Next <ChevronRight size={14} /></button>
+          </div>
+        )}
+      </article>
+    </>
+  );
+}
+function Select({ label, value, onChange, options, blank = true }: { label: string; value: string; onChange: (e: any) => void; options: Array<[string, string]>; blank?: boolean }) {
+  return <label className="field"><span>{label}</span><select value={value} onChange={onChange}>{blank && <option value="">All</option>}{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>;
+}
+
+/* ---------------------------------------------------------------- club profile */
+function ClubProfile({ api, id, back, onError }: { api: Api; id: string; back: () => void; onError: (m: string) => void }) {
+  const [d, setD] = useState<any>(null);
+  useEffect(() => { setD(null); api(`/api/clubs/${id}`).then(setD).catch((e) => onError(e.message)); }, [api, id, onError]);
+  if (!d) return <><button className="back" onClick={back}><ArrowLeft size={15} /> Back</button><Skeleton rows={10} /></>;
+  const c = d.club;
+  const general = [
+    ["Website", c.website_url, c.website_url && <a href={href(c.website_url)} target="_blank" rel="noreferrer">{c.website_url} <ExternalLink size={12} /></a>],
+    ["Public email", c.contact_email, c.contact_email && <a href={`mailto:${c.contact_email}`}>{c.contact_email}</a>],
+    ["Public telephone", c.phone, c.phone && <a href={`tel:${c.phone}`}>{c.phone}</a>],
+    ["Facebook", c.facebook_url, c.facebook_url && <a href={href(c.facebook_url)} target="_blank" rel="noreferrer">Facebook page <ExternalLink size={12} /></a>],
+    ["Instagram", c.instagram_url, c.instagram_url && <a href={href(c.instagram_url)} target="_blank" rel="noreferrer">Instagram <ExternalLink size={12} /></a>],
+  ];
+  const latest = (field: string) => (d.history || []).find((h: any) => h.field_name === field && ["applied", "accepted"].includes(h.review_status));
+  return (
+    <>
+      <button className="back" onClick={back}><ArrowLeft size={15} /> Back</button>
+      <div className="heading">
+        <div>
+          <p className="eyebrow">CLUB PROFILE {c.origin === "discovered" ? "· NEWLY DISCOVERED" : "· ORIGINAL DATABASE"}</p>
+          <h1>{c.club_name}</h1>
+          <p className="muted">{[c.sport, place(c), c.lga && `${c.lga} LGA`].filter(Boolean).join(" · ")}</p>
+          {c.alternative_names?.length > 0 && <p className="muted small">Also listed as: {c.alternative_names.join("; ")}</p>}
+        </div>
+        <div className="heading-actions col">
+          <Pill tone={c.good_sports_status ? "gold" : ""}>{c.good_sports_status || "Not in Good Sports"}</Pill>
+          <Pill>{CLASS_LABELS[c.organisation_class] || "Unclassified"}</Pill>
+          {c.record_status === "needs_review" && <Pill tone="amber">Needs review</Pill>}
+        </div>
+      </div>
+      <div className="detail-grid">
+        <article className="panel">
+          <h3>Organisation</h3>
+          {[["Sport", c.sport], ["Location", place(c)], ["Address", c.latitude ? `${c.latitude.toFixed(4)}, ${c.longitude.toFixed(4)}` : null], ["LGA", c.lga],
+            ["Organisation type", CLASS_LABELS[c.organisation_class]], ["Grassroots club", c.is_grassroots === null ? null : c.is_grassroots ? "Yes" : "No"],
+            ["Legacy type", c.organisation_type], ["Activity status", c.activity_status], ["Junior participation", c.junior_participation === null ? "Not recorded" : c.junior_participation ? "Yes" : "No"],
+            ["Licensed venue", c.licensed_venue_status], ["Association", c.association_name], ["ABN", c.abn], ["Program registration", c.program_registration],
+            ["First seen", fmtDate(c.first_seen_at)], ["Last verified", c.last_verified_at ? fmtDate(c.last_verified_at) : "Never verified"], ["Verification status", c.verification_status?.replace(/_/g, " ")],
+          ].filter(([, v]) => v).map(([k, v]) => <div className="detail" key={k as string}><span>{k}</span><b>{v as string}</b></div>)}
+        </article>
+        <article className="panel">
+          <h3>General contact details</h3>
+          {general.map(([k, v, el]) => {
+            const ev = latest(({ Website: "website_url", "Public email": "contact_email", "Public telephone": "phone" } as any)[k as string]);
+            return <div className="detail" key={k as string}><span>{k}</span><b>{v ? el : <em className="muted-em">Not recorded</em>}{v && ev && <small className="evidence-note">via {ev.source_registry?.source_name}, {fmtDate(ev.created_at)}</small>}</b></div>;
+          })}
+          <h3 className="mt">Public organisational contacts</h3>
+          <p className="muted small">People published in an official club role. No private or member data is stored.</p>
+          {d.contacts?.length ? d.contacts.map((p: any) => (
+            <div className="person" key={p.id}><b>{p.contact_name || "Name not published"}</b><small>{p.role_title}</small>
+              <small>{[p.email, p.phone].filter(Boolean).join(" · ")}</small><small className="muted">{p.verification_status} · {fmtDate(p.last_verified_at)}{p.contact_source_url && <> · <a href={p.contact_source_url} target="_blank" rel="noreferrer">source</a></>}</small></div>
+          )) : <p className="muted">No named role contacts recorded.</p>}
+        </article>
+        <article className="panel">
+          <h3>Source evidence</h3>
+          {d.links?.length ? d.links.map((l: any) => (
+            <a className="evidence" href={l.source_url} target="_blank" rel="noreferrer" key={l.id}>
+              <span><b>{l.source_registry?.source_name || "Source"}</b><small>Seen {fmtDate(l.first_seen_at)}{l.last_seen_at !== l.first_seen_at ? ` – ${fmtDate(l.last_seen_at)}` : ""} · {l.source_registry?.trust_level?.replace(/_/g, " ")}</small></span><ExternalLink size={13} />
+            </a>
+          )) : <p className="muted">Not yet found in any scanned source. This is a verification gap.</p>}
+          <h3 className="mt">Priority score</h3>
+          <div className="score">{d.score?.total_score ?? "—"}<small>/100</small></div><p className="muted">{d.score?.priority_band || "Not scored"}</p>
+          {d.portfolio?.length > 0 && <><h3 className="mt">Portfolio</h3>{d.portfolio.map((p: any) => <p key={p.portfolio_key}><b>{p.cohort}</b><br /><small className="muted">{p.owner_label} · {p.assignment_status}</small></p>)}</>}
+        </article>
+      </div>
+      <article className="panel">
+        <h3>Contact history</h3>
+        <p className="muted small">Every contact change, with the source and date that supports it. Earlier values are kept.</p>
+        {d.history?.length ? (
+          <div className="table history">
+            <div className="thead"><span>DATE</span><span>FIELD</span><span>CHANGE</span><span>SOURCE</span><span>STATUS</span></div>
+            {d.history.map((h: any) => (
+              <div className="tr static" key={h.id}>
+                <span>{fmtDate(h.created_at)}</span><span>{FIELD_LABELS[h.field_name]}</span>
+                <span className="cell-main"><b>{h.new_value}</b>{h.old_value && h.old_value !== h.new_value && <small>was {h.old_value}</small>}{h.contact_kind && <small>{h.contact_kind.replace(/_/g, " ")}</small>}</span>
+                <span>{h.evidence_url ? <a href={h.evidence_url} target="_blank" rel="noreferrer">{h.source_registry?.source_name} <ExternalLink size={11} /></a> : h.source_registry?.source_name}</span>
+                <span><Pill tone={h.action === "conflict" ? "amber" : h.action === "confirmed" ? "" : "green"}>{h.action}{h.review_status === "pending_review" ? " · review" : ""}</Pill></span>
+              </div>
+            ))}
+          </div>
+        ) : <p className="muted">No contact changes recorded yet.</p>}
+      </article>
+      <div className="two">
+        <article className="panel"><h3>Opportunities</h3>
+          {d.opportunities?.length ? d.opportunities.map((o: any) => <p key={o.id}><b>{o.title}</b><br /><small>{o.opportunity_type} · {o.status}</small></p>) : <p className="muted">No opportunities recorded yet.</p>}
+          {!c.good_sports_status && c.is_grassroots && <p className="callout"><Target size={14} /> Grassroots club not in Good Sports: a recruitment prospect.</p>}
+        </article>
+        <article className="panel"><h3>Engagement notes</h3>
+          {d.activities?.length ? d.activities.map((a: any) => <p key={a.id}><b>{a.activity_type}</b> · {fmtDate(a.activity_at)}<br /><small>{a.outcome || a.notes || "Activity logged"}</small></p>) : <p className="muted">No engagement activity recorded yet.</p>}
+        </article>
+      </div>
+    </>
+  );
+}
+
+/* ---------------------------------------------------------------- discovery */
+function Discovery({ api, openClub, onError, onChange }: { api: Api; openClub: (id: string) => void; onError: (m: string) => void; onChange: () => void }) {
+  const [view, setView] = useState("new");
+  const [state, setState] = useState(""), [grass, setGrass] = useState("");
+  const [page, setPage] = useState(0);
+  const [d, setD] = useState<any>(null);
+  const load = useCallback(() => {
+    const qs = new URLSearchParams({ limit: "50", offset: String(page * 50) }); if (state) qs.set("state", state); if (grass) qs.set("grassroots", grass);
+    api(`/api/discovery?${qs}`).then(setD).catch((e) => onError(e.message));
+  }, [api, state, grass, page, onError]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { setPage(0); }, [state, grass]);
+  const tabs: Array<[string, string, number | undefined]> = [
+    ["new", "New organisations", d?.newClubs.total], ["possible", "Possible duplicates", d?.possible.total],
+    ["updates", "Contact refreshes on known clubs", d?.updates.total], ["matched", "Matched to known clubs", d?.matched.total],
+  ];
+  return (
+    <>
+      <Heading eyebrow="FINDING CLUBS WE DON'T KNOW" title="Club Discovery" sub="Organisations found in approved sources, checked against the existing database: new, duplicate or uncertain." />
+      <div className="tabs" role="tablist">{tabs.map(([k, l, n]) => <button key={k} role="tab" aria-selected={view === k} className={view === k ? "active" : ""} onClick={() => setView(k)}>{l}{n !== undefined && <em>{fmtN(n)}</em>}</button>)}</div>
+      {!d ? <Skeleton /> : view === "new" ? (
+        <article className="panel flush">
+          <div className="filters inline">
+            <Select label="State" value={state} onChange={(e) => setState(e.target.value)} options={[["NSW", "NSW"], ["ACT", "ACT"]]} />
+            <Select label="Type" value={grass} onChange={(e) => setGrass(e.target.value)} options={[["1", "Grassroots clubs only"], ["0", "Associations, venues & others"]]} />
+          </div>
+          {d.newClubs.rows.length ? (
+            <div className="table">
+              <div className="thead"><span>ORGANISATION</span><span>SPORT</span><span>TYPE</span><span>FOUND IN</span><span>CONTACT</span><span /></div>
+              {d.newClubs.rows.map((c: Club) => (
+                <button className="tr" key={c.id} onClick={() => openClub(c.id)}>
+                  <span className="cell-main"><b>{c.club_name}</b><small><MapPin size={11} /> {place(c)} {c.record_status === "needs_review" && <Pill tone="amber">Needs review</Pill>}</small></span>
+                  <span>{c.sport || "—"}</span><span><small className="type">{CLASS_LABELS[c.organisation_class]}</small>{c.licensed_venue_status && <small className="muted block">Licensed venue</small>}</span>
+                  <span><small>{c.source_registry?.source_name}</small><small className="muted block">{fmtDate(c.discovered_at)}</small></span>
+                  <span><ContactDots c={c} /></span><ChevronRight size={15} />
+                </button>
+              ))}
+            </div>
+          ) : <Empty title="No new organisations for this filter" />}
+          {d.newClubs.total > 50 && <div className="pager"><button className="outline" disabled={page === 0} onClick={() => setPage(page - 1)}><ChevronLeft size={14} /> Previous</button><span>Page {page + 1} of {Math.ceil(d.newClubs.total / 50)}</span><button className="outline" disabled={(page + 1) * 50 >= d.newClubs.total} onClick={() => setPage(page + 1)}>Next <ChevronRight size={14} /></button></div>}
+        </article>
+      ) : view === "possible" ? <PossibleQueue rows={d.possible.rows} api={api} onDone={() => { load(); onChange(); }} onError={onError} openClub={openClub} />
+        : view === "updates" ? (
+          <article className="panel flush">
+            {d.updates.rows.length ? (
+              <div className="table history">
+                <div className="thead"><span>CLUB</span><span>FIELD</span><span>NEW VALUE</span><span>SOURCE</span><span>ACTION</span></div>
+                {d.updates.rows.map((u: any) => (
+                  <button className="tr" key={u.id} onClick={() => openClub(u.clubs.id)}>
+                    <span className="cell-main"><b>{u.clubs.club_name}</b><small>{[u.clubs.sport, u.clubs.suburb, u.clubs.state].filter(Boolean).join(" · ")}</small></span>
+                    <span>{FIELD_LABELS[u.field_name]}</span><span className="cell-main"><b>{u.new_value}</b>{u.old_value && <small>was {u.old_value}</small>}</span>
+                    <span><small>{u.source_registry?.source_name}</small></span><span><Pill tone="green">{u.action}</Pill></span>
+                  </button>
+                ))}
+              </div>
+            ) : <Empty title="No contact refreshes yet">When a source lists a club you already know, its public contact details are compared and refreshed here.</Empty>}
+          </article>
+        ) : (
+          <article className="panel flush">
+            {d.matched.rows.length ? (
+              <div className="table history">
+                <div className="thead"><span>AS LISTED IN SOURCE</span><span>MATCHED CLUB</span><span>CONFIDENCE</span><span>SOURCE</span><span /></div>
+                {d.matched.rows.map((m: any) => (
+                  <button className="tr" key={m.id} onClick={() => m.matched && openClub(m.matched.id)}>
+                    <span>{m.extracted_name}</span><span className="cell-main"><b>{m.matched?.club_name}</b><small>{[m.matched?.sport, m.matched?.state].filter(Boolean).join(" · ")}</small></span>
+                    <span><Pill tone={m.match_class === "exact" ? "green" : ""}>{m.match_class === "exact" ? "Exact" : "High"} · {Math.round(m.match_score)}</Pill></span>
+                    <span><small>{m.source_registry?.source_name}</small></span><ChevronRight size={15} />
+                  </button>
+                ))}
+              </div>
+            ) : <Empty title="No matches yet" />}
+          </article>
+        )}
+    </>
+  );
+}
+
+function PossibleQueue({ rows, api, onDone, onError, openClub }: { rows: any[]; api: Api; onDone: () => void; onError: (m: string) => void; openClub: (id: string) => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  async function decide(r: any, decision: string, clubId?: string) {
+    setBusy(r.id);
+    try { await api("/api/discovery", { method: "POST", body: JSON.stringify({ action: "resolve_match", source_record_id: r.id, decision, club_id: clubId }) }); onDone(); }
+    catch (e: any) { onError(e.message); } finally { setBusy(null); }
+  }
+  if (!rows.length) return <Empty title="No possible duplicates waiting">Uncertain matches between source records and known clubs will appear here for a decision.</Empty>;
+  return (
+    <div className="review-list">
+      {rows.map((r) => {
+        const cand = (r.match_candidates || []).find((m: any) => m.decision === "human_review") || r.match_candidates?.[0];
+        const c = cand?.clubs;
+        return (
+          <article className="panel review" key={r.id}>
+            <div className="pair">
+              <div><p className="eyebrow">FOUND IN {r.source_registry?.source_name?.toUpperCase()}</p><b>{r.extracted_name}</b>
+                <small>{[r.extracted_sport, r.extracted_suburb, r.extracted_postcode, r.extracted_state].filter(Boolean).join(" · ")}</small>
+                <small>{[r.extracted_website, r.extracted_email, r.extracted_phone].filter(Boolean).join(" · ")}</small>
+                <a href={r.source_url} target="_blank" rel="noreferrer" className="small">Source record <ExternalLink size={11} /></a></div>
+              <div className="score-chip">{Math.round(r.match_score)}<small>match</small></div>
+              <div>{c ? <><p className="eyebrow">EXISTING CLUB</p><button className="link strong" onClick={() => openClub(c.id)}>{c.club_name}</button>
+                <small>{[c.sport, c.suburb, c.postcode, c.state].filter(Boolean).join(" · ")}</small>
+                <small>{[c.website_url, c.contact_email, c.phone].filter(Boolean).join(" · ") || "No contact details on file"}</small>
+                <small className="muted">{c.good_sports_status || "Not in Good Sports"}</small></> : <p className="muted">Candidate unavailable</p>}</div>
+            </div>
+            <div className="actions">
+              {c && <button className="primary" disabled={busy === r.id} onClick={() => decide(r, "accept", c.id)}>Same club – link & refresh contacts</button>}
+              <button className="outline" disabled={busy === r.id} onClick={() => decide(r, "new")}>Different club – add as new</button>
+              <button className="link" disabled={busy === r.id} onClick={() => decide(r, "reject")}>Not a club – dismiss</button>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- portfolio */
+function Portfolio({ api, openClub, onError }: { api: Api; openClub: (id: string) => void; onError: (m: string) => void }) {
+  const [d, setD] = useState<any>(null); const [q, setQ] = useState("");
+  useEffect(() => { api("/api/portfolio").then(setD).catch((e) => onError(e.message)); }, [api, onError]);
+  const rows = (d?.rows || []).filter((c: Club) => !q || (c.club_name + " " + (c.sport || "") + " " + (c.suburb || "")).toLowerCase().includes(q.toLowerCase()));
+  return (
+    <>
+      <Heading eyebrow="ACT PILOT PORTFOLIO" title="My Portfolio" sub={d ? `${rows.length} of ${d.rows.length} assigned clubs` : "Loading…"} />
+      <div className="filters panel"><div className="search wide"><Search size={16} /><input aria-label="Search portfolio" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your clubs" /></div></div>
+      <article className="panel flush">{!d ? <Skeleton /> : rows.length ? <ClubTable rows={rows} openClub={openClub} /> : <Empty title="No clubs match" />}</article>
+    </>
+  );
+}
+
+/* ---------------------------------------------------------------- contact intelligence */
+function ContactIntel({ api, stats, openClub, onError, onChange, go }: { api: Api; stats: any; openClub: (id: string) => void; onError: (m: string) => void; onChange: () => void; go: (t: string, p?: Record<string, string>) => void }) {
+  const [d, setD] = useState<any>(null);
+  const load = useCallback(() => { api("/api/discovery?limit=1").then(setD).catch((e) => onError(e.message)); }, [api, onError]);
+  useEffect(() => { load(); }, [load]);
+  const total = stats.total || 0;
+  return (
+    <>
+      <Heading eyebrow="PUBLIC ORGANISATIONAL CONTACTS" title="Contact Intelligence" sub="General club contact channels and officially published role contacts, each tied to a source and date." />
+      <div className="metrics">
+        <Metric icon={<Globe2 />} label="Websites" value={stats.with_website} note={`${total ? Math.round((stats.with_website / total) * 100) : 0}% of organisations`} onClick={() => go("National Club Directory", { contact: "has_website" })} />
+        <Metric icon={<Mail />} label="Public emails" value={stats.with_email} note={`${total ? Math.round((stats.with_email / total) * 100) : 0}% of organisations`} onClick={() => go("National Club Directory", { contact: "has_email" })} />
+        <Metric icon={<Phone />} label="Public phone numbers" value={stats.with_phone} note={`${total ? Math.round((stats.with_phone / total) * 100) : 0}% of organisations`} onClick={() => go("National Club Directory", { contact: "has_phone" })} />
+        <Metric icon={<Users />} label="Named role contacts" value={stats.named_contacts} note="President, secretary, coordinators" />
+      </div>
+      <ConflictQueue rows={d?.conflicts.rows} api={api} openClub={openClub} onError={onError} onDone={() => { load(); onChange(); }} />
+      <article className="panel">
+        <div className="panel-head"><div><h2>Clubs with no contact details</h2><p className="muted">{fmtN(stats.no_contact)} organisations have no website, email or phone on file.</p></div>
+          <button className="outline" onClick={() => go("National Club Directory", { contact: "none" })}>Open list</button></div>
+        <p className="muted small">Collection rules: only public organisational channels and people published in an official club role. No player, member or parent information.
+          Emails are labelled as role-based, club-domain, club-named mailbox or personal-domain so outreach can treat them appropriately.</p>
+      </article>
+    </>
+  );
+}
+function ConflictQueue({ rows, api, openClub, onError, onDone }: { rows?: any[]; api: Api; openClub: (id: string) => void; onError: (m: string) => void; onDone: () => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  async function decide(id: string, accept: boolean) {
+    setBusy(id);
+    try { await api("/api/discovery", { method: "POST", body: JSON.stringify({ action: "resolve_contact", log_id: id, accept }) }); onDone(); }
+    catch (e: any) { onError(e.message); } finally { setBusy(null); }
+  }
+  return (
+    <article className="panel">
+      <h2>Contact conflicts awaiting review</h2>
+      <p className="muted">A source shows a different value from one that is already evidenced. Nothing changes until you decide.</p>
+      {!rows ? <Skeleton rows={3} /> : rows.length ? (
+        <div className="table history">
+          <div className="thead"><span>CLUB</span><span>FIELD</span><span>CURRENT</span><span>PROPOSED</span><span>ACTION</span></div>
+          {rows.map((r) => (
+            <div className="tr static" key={r.id}>
+              <span className="cell-main"><button className="link strong" onClick={() => openClub(r.clubs.id)}>{r.clubs.club_name}</button><small>{r.clubs.state}</small></span>
+              <span>{FIELD_LABELS[r.field_name]}</span><span>{r.old_value}</span>
+              <span className="cell-main"><b>{r.new_value}</b><small>{r.source_registry?.source_name} · {fmtDate(r.created_at)}</small></span>
+              <span className="actions tight"><button className="primary sm" disabled={busy === r.id} onClick={() => decide(r.id, true)}>Use new</button><button className="outline sm" disabled={busy === r.id} onClick={() => decide(r.id, false)}>Keep current</button></span>
+            </div>
+          ))}
+        </div>
+      ) : <Empty title="No conflicts to review" />}
+    </article>
+  );
+}
+
+/* ---------------------------------------------------------------- verification */
+function Verification({ api, stats, openClub, onError, onChange, go }: { api: Api; stats: any; openClub: (id: string) => void; onError: (m: string) => void; onChange: () => void; go: (t: string, p?: Record<string, string>) => void }) {
+  const [d, setD] = useState<any>(null), [nr, setNr] = useState<any>(null), [busy, setBusy] = useState<string | null>(null);
+  const load = useCallback(() => {
+    api("/api/discovery?limit=1").then(setD).catch((e) => onError(e.message));
+    api("/api/clubs?record_status=needs_review&limit=100&sort=recent").then(setNr).catch((e) => onError(e.message));
+  }, [api, onError]);
+  useEffect(() => { load(); }, [load]);
+  async function decide(id: string, approve: boolean) {
+    setBusy(id);
+    try { await api("/api/discovery", { method: "POST", body: JSON.stringify({ action: approve ? "approve_club" : "reject_club", club_id: id }) }); load(); onChange(); }
+    catch (e: any) { onError(e.message); } finally { setBusy(null); }
+  }
+  return (
+    <>
+      <Heading eyebrow="REVIEW QUEUE" title="Data Verification" sub="Decisions the system won't make on its own: uncertain matches, conflicting contacts and new organisations from lower-trust sources." />
+      <div className="metrics">
+        <Metric icon={<AlertTriangle />} label="Possible duplicates" value={stats.possible_duplicates} />
+        <Metric icon={<Mail />} label="Contact conflicts" value={stats.contact_conflicts} />
+        <Metric icon={<Compass />} label="New clubs needing review" value={stats.needs_review_clubs} />
+        <Metric icon={<CircleAlert />} label="Never verified by a source" value={stats.needs_verification} onClick={() => go("National Club Directory", { verified: "never" })} />
+      </div>
+      <h2 className="section-title">Possible duplicates</h2>
+      {!d ? <Skeleton rows={3} /> : <PossibleQueue rows={d.possible.rows} api={api} onDone={() => { load(); onChange(); }} onError={onError} openClub={openClub} />}
+      <ConflictQueue rows={d?.conflicts.rows} api={api} openClub={openClub} onError={onError} onDone={() => { load(); onChange(); }} />
+      <article className="panel">
+        <h2>New organisations from lower-trust sources</h2>
+        <p className="muted">Found in community data (e.g. OpenStreetMap). Approve to add to the active directory.</p>
+        {!nr ? <Skeleton rows={3} /> : nr.rows.length ? (
+          <div className="table history">
+            <div className="thead"><span>ORGANISATION</span><span>SPORT</span><span>CONTACT</span><span>DECISION</span></div>
+            {nr.rows.map((c: Club) => (
+              <div className="tr static" key={c.id}>
+                <span className="cell-main"><button className="link strong" onClick={() => openClub(c.id)}>{c.club_name}</button><small>{place(c)}</small></span>
+                <span>{c.sport || "—"}</span><span><ContactDots c={c} /></span>
+                <span className="actions tight"><button className="primary sm" disabled={busy === c.id} onClick={() => decide(c.id, true)}>Approve</button><button className="outline sm" disabled={busy === c.id} onClick={() => decide(c.id, false)}>Reject</button></span>
+              </div>
+            ))}
+          </div>
+        ) : <Empty title="Nothing waiting" />}
+      </article>
+    </>
+  );
+}
+
+/* ---------------------------------------------------------------- sources */
+function Sources({ api, onError, onChange }: { api: Api; onError: (m: string) => void; onChange: () => void }) {
+  const [d, setD] = useState<any>(null), [running, setRunning] = useState<string | null>(null), [result, setResult] = useState<any>(null);
+  const load = useCallback(() => { api("/api/sources").then(setD).catch((e) => onError(e.message)); }, [api, onError]);
+  useEffect(() => { load(); }, [load]);
+  async function scan(s: any) {
+    setRunning(s.id); setResult(null);
+    try { const r = await api("/api/scan", { method: "POST", body: JSON.stringify({ source_id: s.id }) }); setResult({ name: s.source_name, ...r }); load(); onChange(); }
+    catch (e: any) { onError(e.message); } finally { setRunning(null); }
+  }
+  const order = ["integrated", "untested", "accessible_not_integrated", "requires_permission", "blocked", "not_club_level", "retired"];
+  const groups = order.map((k) => [k, (d?.sources || []).filter((s: any) => s.access_status === k)] as const).filter(([, v]) => v.length);
+  return (
+    <>
+      <Heading eyebrow="DISCOVERY & PROVENANCE" title="Sources" sub="Which sources genuinely work, how they're accessed, and what each scan found. A source counts as integrated only after a successful scan." />
+      {result && <div className={"notice " + (result.status === "succeeded" ? "ok" : "")}>{result.name}: {result.status === "succeeded" ? `${fmtN(result.seen)} records · ${fmtN(result.result?.new)} new · ${fmtN((result.result?.exact || 0) + (result.result?.high || 0))} matched · ${fmtN(result.result?.possible)} possible duplicates · ${fmtN(result.result?.contact_updates)} contact updates` : result.error}</div>}
+      {!d ? <Skeleton /> : groups.map(([k, list]) => (
+        <article className="panel" key={k}>
+          <h2>{ACCESS_LABELS[k]} <span className="muted">({list.length})</span></h2>
+          {list.map((s: any) => (
+            <div className="source-row" key={s.id}>
+              <div className="cell-main">
+                <b>{s.source_name}</b>
+                <small>{[s.source_type, s.region, s.trust_level?.replace(/_/g, " ")].filter(Boolean).join(" · ")}</small>
+                {s.access_method && <small><b>Access:</b> {s.access_method}</small>}
+                {(s.licence || s.robots_status) && <small><b>Terms:</b> {[s.licence, s.robots_status && `robots: ${s.robots_status}`].filter(Boolean).join(" · ")}</small>}
+                {s.audit_notes && <small className="muted">{s.audit_notes}</small>}
+              </div>
+              <div className="source-stats">
+                <span><b>{fmtN(s.record_yield ?? 0)}</b><small>last yield</small></span>
+                <span><b>{fmtN(s.linked_clubs)}</b><small>linked clubs</small></span>
+                <span><small>{s.last_scanned_at ? `Scanned ${fmtDate(s.last_scanned_at)}` : "Never scanned"}</small></span>
+              </div>
+              <div className="actions tight">
+                <a className="outline sm" href={s.base_url} target="_blank" rel="noreferrer">Open <ExternalLink size={12} /></a>
+                {s.connector_key && <button className="primary sm" disabled={!!running} onClick={() => scan(s)}>{running === s.id ? <><RefreshCw size={12} className="spin" /> Scanning…</> : <><Play size={12} /> Run scan</>}</button>}
+              </div>
+            </div>
+          ))}
+        </article>
+      ))}
+      <article className="panel">
+        <h2>Scan history</h2><p className="muted">{d?.cron ? "Scheduled scans run daily from Vercel Cron." : "Scheduled scans are configured but need a CRON_SECRET environment variable in Vercel to run. Manual scans work now."}</p>
+        <RunsTable runs={d?.runs || []} />
+      </article>
+    </>
+  );
+}
+
+/* ---------------------------------------------------------------- opportunities */
+function Opportunities({ stats, go }: { stats: any; go: (t: string, p?: Record<string, string>) => void }) {
+  const notGs = (stats.by_good_sports || []).find((r: any) => r.status === "Not in Good Sports")?.n || 0;
+  const old = (stats.by_good_sports || []).find((r: any) => r.status === "Old Accredited")?.n || 0;
+  const reg = (stats.by_good_sports || []).find((r: any) => r.status === "Registered")?.n || 0;
+  return (
+    <>
+      <Heading eyebrow="ENGAGEMENT PRIORITIES" title="Opportunities" sub="Where the data points to recruitment, re-engagement and development work." />
+      <div className="metrics">
+        <Metric icon={<Target />} label="Not in Good Sports" value={notGs} note="Newly discovered organisations: recruitment prospects" tone="gold" onClick={() => go("National Club Directory", { good_sports: "none", class: "grassroots" })} />
+        <Metric icon={<RefreshCw />} label="Re-engagement prospects" value={old} note="Old Accredited status" onClick={() => go("National Club Directory", { good_sports: "Old Accredited" })} />
+        <Metric icon={<Trophy />} label="Progression prospects" value={reg} note="Registered, not yet accredited" onClick={() => go("National Club Directory", { good_sports: "Registered" })} />
+        <Metric icon={<FileText />} label="Recorded opportunities" value={stats.opportunities} note="Grants, facilities, programs" />
+      </div>
+      <div className="two">
+        <article className="panel"><h2>Development lenses</h2>
+          {["Good Sports recruitment and accreditation", "Volunteer recruitment and retention", "Junior participation", "Inclusion and accessibility", "Grants, funding and sponsorship", "Facilities and infrastructure", "Regional and rural club development"].map((x) => <p className="lens" key={x}><Sparkles size={15} />{x}</p>)}
+        </article>
+        <article className="panel"><h2>Licensed venues</h2>
+          <p className="muted">ClubsNSW and ClubsACT member clubs are flagged as licensed venues on their profiles. Bowls, golf and sailing clubs count as grassroots clubs; RSL, leagues and community clubs are classed as community / licensed venues. Both matter for Good Sports alcohol-management work.</p>
+          <button className="outline" onClick={() => go("National Club Directory", { class: "community_organisation" })}>View community / licensed venues</button>
+        </article>
+      </div>
+    </>
+  );
+}
+
+/* ---------------------------------------------------------------- reports */
+function Reports({ api, stats, options, onError }: { api: Api; stats: any; options: any; onError: (m: string) => void }) {
+  const [f, setF] = useState({ state: "", origin: "", good_sports: "", class: "" }); const [busy, setBusy] = useState(false); const cancel = useRef(false);
+  async function exportCsv() {
+    setBusy(true); cancel.current = false;
+    try {
+      const rows: Club[] = []; let total = Infinity;
+      for (let off = 0; off < total && !cancel.current; off += 200) {
+        const qs = new URLSearchParams({ ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), limit: "200", offset: String(off) });
+        const j = await api(`/api/clubs?${qs}`); total = j.total; rows.push(...j.rows);
+      }
+      const cols = ["club_name", "sport", "state", "lga", "suburb", "postcode", "organisation_class", "good_sports_status", "website_url", "contact_email", "phone", "origin", "record_status", "last_verified_at", "total_score"];
+      const esc = (v: any) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const csv = [cols.join(","), ...rows.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `clubs-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    } catch (e: any) { onError(e.message); } finally { setBusy(false); }
+  }
+  return (
+    <>
+      <Heading eyebrow="REPORTING" title="Reports" sub="Coverage by state and an export of any slice of the directory for your team." />
+      <article className="panel">
+        <h2>Coverage by state and territory</h2>
+        <div className="table history">
+          <div className="thead"><span>STATE</span><span>ORGANISATIONS</span><span>NEWLY DISCOVERED</span><span>WITH CONTACT DETAILS</span><span>CONTACT COVERAGE</span></div>
+          {(stats.by_state || []).map((r: any) => <div className="tr static" key={r.state}><b>{r.state}</b><span>{fmtN(r.n)}</span><span>{fmtN(r.discovered)}</span><span>{fmtN(r.contact)}</span><span>{r.n ? Math.round((r.contact / r.n) * 100) : 0}%</span></div>)}
+        </div>
+      </article>
+      <article className="panel">
+        <h2>Export organisations (CSV)</h2>
+        <div className="filters inline">
+          <Select label="State" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} options={(options?.states || []).map((s: string) => [s, s])} />
+          <Select label="Origin" value={f.origin} onChange={(e) => setF({ ...f, origin: e.target.value })} options={[["legacy_import", "Original database"], ["discovered", "Newly discovered"]]} />
+          <Select label="Good Sports" value={f.good_sports} onChange={(e) => setF({ ...f, good_sports: e.target.value })} options={[["none", "Not in Good Sports"], ...(options?.good_sports || []).map((s: string) => [s, s])]} />
+          <Select label="Type" value={f.class} onChange={(e) => setF({ ...f, class: e.target.value })} options={[["grassroots", "All grassroots clubs"], ...Object.entries(CLASS_LABELS).filter(([k]) => k !== "unclassified")]} />
+          <button className="primary" disabled={busy} onClick={exportCsv}><Download size={14} /> {busy ? "Preparing…" : "Download CSV"}</button>
+        </div>
+      </article>
+    </>
+  );
+}
+
+/* ---------------------------------------------------------------- account */
+function Account({ onMessage }: { onMessage: (m: string) => void }) {
+  const [a, setA] = useState(""), [b, setB] = useState(""), [busy, setBusy] = useState(false);
+  async function save(e: FormEvent) {
+    e.preventDefault(); if (!supabase) return;
+    if (a.length < 8) { onMessage("Use at least 8 characters."); return; }
+    if (a !== b) { onMessage("The two passwords don't match."); return; }
+    setBusy(true); const { error } = await supabase.auth.updateUser({ password: a }); setBusy(false);
+    if (error) onMessage(error.message); else { setA(""); setB(""); onMessage("Password saved. Next time, sign in with your email and this password."); }
+  }
+  return (
+    <>
+      <Heading eyebrow="YOUR ACCOUNT" title="Account Management" sub="Access is limited to approved email addresses. Set a password so you can sign in without waiting for an email." />
+      <article className="panel account">
+        <form onSubmit={save}>
+          <label htmlFor="newpw">New password</label><input id="newpw" type="password" autoComplete="new-password" minLength={8} value={a} onChange={(e) => setA(e.target.value)} required />
+          <label htmlFor="newpw2">Type it again</label><input id="newpw2" type="password" autoComplete="new-password" minLength={8} value={b} onChange={(e) => setB(e.target.value)} required />
+          <button className="primary" disabled={busy}>Save password</button>
+        </form>
+      </article>
+    </>
+  );
+}
