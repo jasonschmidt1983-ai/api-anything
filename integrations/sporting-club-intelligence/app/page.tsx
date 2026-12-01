@@ -366,12 +366,12 @@ function ClubProfile({ api, id, back, onError }: { api: Api; id: string; back: (
       <div className="detail-grid">
         <article className="panel">
           <h3>Organisation</h3>
-          {[["Sport", c.sport], ["Location", place(c)], ["Address", c.latitude ? `${c.latitude.toFixed(4)}, ${c.longitude.toFixed(4)}` : null], ["LGA", c.lga],
+          {[["Sport", c.sport], ["Location", place(c)], ["Street address", c.street_address], ["Map", c.latitude ? <a href={`https://www.openstreetmap.org/?mlat=${c.latitude}&mlon=${c.longitude}#map=16/${c.latitude}/${c.longitude}`} target="_blank" rel="noreferrer">View location <ExternalLink size={12} /></a> : null], ["LGA", c.lga],
             ["Organisation type", CLASS_LABELS[c.organisation_class]], ["Grassroots club", c.is_grassroots === null ? null : c.is_grassroots ? "Yes" : "No"],
             ["Legacy type", c.organisation_type], ["Activity status", c.activity_status], ["Junior participation", c.junior_participation === null ? "Not recorded" : c.junior_participation ? "Yes" : "No"],
             ["Licensed venue", c.licensed_venue_status], ["Association", c.association_name], ["ABN", c.abn], ["Program registration", c.program_registration],
             ["First seen", fmtDate(c.first_seen_at)], ["Last verified", c.last_verified_at ? fmtDate(c.last_verified_at) : "Never verified"], ["Verification status", c.verification_status?.replace(/_/g, " ")],
-          ].filter(([, v]) => v).map(([k, v]) => <div className="detail" key={k as string}><span>{k}</span><b>{v as string}</b></div>)}
+          ].filter(([, v]) => v).map(([k, v]) => <div className="detail" key={k as string}><span>{k as string}</span><b>{v as ReactNode}</b></div>)}
         </article>
         <article className="panel">
           <h3>General contact details</h3>
