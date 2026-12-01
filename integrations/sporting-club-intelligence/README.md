@@ -2,16 +2,39 @@
 
 A private, web-based club intelligence workspace for Australia's sporting ecosystem. The first working experience is the ACT 100-club pilot; the data model is designed to expand nationally.
 
-## Dashboard
+## What it does
 
-The Next.js application provides a portfolio overview, searchable club directory, individual club profiles, evidence links, opportunities, engagement history, source register and recent ingestion runs. AI-assisted insights are shown as planned capabilities until their evidence-backed workers are implemented.
+- **National Club Directory**: every known organisation (not just the ACT pilot portfolio), searched and filtered server-side with paging.
+- **Club Discovery**: organisations found in approved public sources and matched against the database as exact, high-confidence, possible duplicate or new.
+- **Contact refresh**: when a source lists a known club, its public website, email and phone fill blanks or replace unevidenced values. Every change is logged with its source, evidence URL and date. Conflicts with already-evidenced values go to review.
+- **Data Verification**: review queues for possible duplicates from sources, duplicate records already in the database (non-destructive merge), contact conflicts and lower-trust new clubs.
+- **Sources**: the audited source register (access method, terms, robots, status) with manual "Run scan" buttons and scan history.
+- **My Portfolio**: the ACT-100 pilot, kept as its own view.
+
+## Discovery connectors (lib/connectors.ts)
+
+| Connector | Source | Trust |
+|---|---|---|
+| clubsnsw_your_local_club | ClubsNSW "Your Local Club" finder (public store-locator search, crawl-delay respected) | governing body |
+| clubsact_member_clubs | ClubsACT member clubs (WordPress REST + public club pages) | governing body |
+| capital_football_directory | Capital Football club directory (HTML) | governing body |
+| acnc_register_nsw_act | ACNC charity register CSV on data.gov.au (CC BY 3.0 AU), NSW/ACT sporting organisations | official register |
+| osm_overpass_nsw_act | OpenStreetMap Overpass API (ODbL), sports clubs in NSW/ACT | open community (new clubs land in review) |
+
+Matching and contact refresh run in Postgres (`intelligence.process_source_record`, `process_pending_records`, `apply_contact_value`). A source that lists two entries separately is never merged into one club, and a shared website or email is only identity evidence when names are similar and postcodes agree.
+
+Run a connector locally without database access (prints normalised rows):
+
+    NODE_USE_ENV_PROXY=1 npx tsx src/run-connector.ts <connector_key> <source_id> out.json
+
+Scans run from the dashboard (Sources → Run scan) or daily via Vercel Cron (`vercel.json`), which needs a `CRON_SECRET` environment variable in Vercel.
 
 ## Run locally
 
 1. Use Node.js 22+.
 2. Copy .env.example to .env.local and set the Supabase URL, anon key, service-role key and allowed email list.
 3. Run npm install then npm run dev from this directory.
-4. Open http://localhost:3000 and sign in using the email magic link.
+4. Open http://localhost:3000 and sign in with an allow-listed email (password or email link).
 
 ## Environment variables
 
@@ -24,7 +47,7 @@ The server validates the Supabase access token and checks the email allow-list b
 
 ## Current limitations
 
-This first dashboard reads data only. Club editing, outreach logging, AI enrichment, automated source scans and scheduled jobs are not yet implemented. Source entries remain disabled until their access terms and read methods are verified.
+Club editing, outreach logging and AI enrichment are not yet implemented. Organisation classification is a name-based heuristic. Scheduled scans need `CRON_SECRET` set in Vercel.
 
 Never commit .env.local, keys, cookies or personal contact exports. Only use public source information and permitted read methods.
 

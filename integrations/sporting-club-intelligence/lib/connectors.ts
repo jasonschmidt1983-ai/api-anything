@@ -59,7 +59,7 @@ function cleanWebsite(v: unknown): string | null {
 
 // Sport inference from an organisation name (and optional category hints), using the database's existing sport labels.
 const SPORT_RULES: Array<[RegExp, string]> = [
-  [/\b(lawn bowls?|bowling club|bowls club|bowlo)\b/i, 'Bowls'],
+  [/\b(lawn bowls?|bowling|bowls club|bowlo)\b/i, 'Bowls'],
   [/\bgolf\b/i, 'Golf'],
   [/\b(sailing|yacht|boating|cruising club|motor yacht)\b/i, 'Sailing / Yachting'],
   [/\b(surf life ?saving|slsc|surf club)\b/i, 'Surf Life Saving'],
@@ -106,7 +106,7 @@ export function inferSport(...hints: Array<string | null | undefined>): string |
 // Licensed venues: sporting clubs (bowls, golf, sailing...) stay grassroots; RSL/workers/leagues venues are community organisations.
 function licensedClass(name: string, sport: string | null): string {
   if (/\b(leagues club|rsl|r\.s\.l|services|ex-services|ex servicemen|servicemen|workers|diggers|returned|labor club|citizens|community club|social club|memorial club|country club|ethnic|italian|german|greek|hellenic|croatian|serbian|polish|irish|spanish|austrian|harmonie|club hotel|commercial club|business club|press club|tradies|catholic|masonic|mounted|aero club|bushmen)\b/i.test(name)) {
-    return /\b(bowling|golf|sailing|yacht|tennis|surf|cricket|rugby|soccer)\b/i.test(name) ? 'grassroots_club' : 'community_organisation';
+    return /\b(bowling|golf|sailing|yacht|tennis|surf|cricket|rugby|soccer)\b/i.test(name) && !/\b(rsl|services|workers|leagues|diggers)\b/i.test(name) ? 'grassroots_club' : 'community_organisation';
   }
   return sport ? 'grassroots_club' : 'community_organisation';
 }
@@ -216,7 +216,7 @@ export const capitalFootball: Connector = {
 const ACNC_CSV = 'https://data.gov.au/data/dataset/b050b242-4487-4306-abf5-07ca073e5594/resource/8fb32972-24e9-4c95-885e-7140be51be8a/download/datadotgov_main.csv';
 const ACNC_SPORT = /\b(football|soccer|cricket|netball|basketball|rugby|hockey|tennis|baseball|softball|bowls|bowling|athletic|athletics|swimming|swim|gymnastics?|cycling|golf|rowing|sailing|yacht|surf life saving|slsc|lifesaving|lacrosse|volleyball|touch football|afl|squash|badminton|archery|equestrian|pony club|karate|judo|taekwondo|boxing|fencing|triathlon|canoe|kayak|water polo|skating|ski|croquet|orienteering|rifle|bmx|dragon boat|outrigger|sporting|sports|sport|recreation club|harriers|little athletics|nippers|riding for the disabled)\b/i;
 const ACNC_ORG = /\b(club|association|inc|incorporated|league|academy|federation|society|limited|ltd)\b/i;
-const ACNC_EXCLUDE = /\b(museum|foundation|trust|fund|chaplain|medicine|schools?|college|church|parish|ministries|ministry|research|hospital|scholarship|grammar|university|heritage|historical|rotary|lions)\b/i;
+const ACNC_EXCLUDE = /\b(theatre|theater|arts|music|museum|foundation|trust|fund|chaplain|medicine|schools?|college|church|parish|ministries|ministry|research|hospital|scholarship|grammar|university|heritage|historical|rotary|lions)\b/i;
 
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
