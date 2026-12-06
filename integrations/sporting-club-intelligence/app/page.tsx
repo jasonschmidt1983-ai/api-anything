@@ -336,7 +336,9 @@ function Select({ label, value, onChange, options, blank = true }: { label: stri
 /* ---------------------------------------------------------------- club profile */
 function ClubProfile({ api, id, back, onError }: { api: Api; id: string; back: () => void; onError: (m: string) => void }) {
   const [d, setD] = useState<any>(null);
-  useEffect(() => { setD(null); api(`/api/clubs/${id}`).then(setD).catch((e) => onError(e.message)); }, [api, id, onError]);
+  const [editing, setEditing] = useState(false);
+  const load = useCallback(() => { api(`/api/clubs/${id}`).then(setD).catch((e) => onError(e.message)); }, [api, id, onError]);
+  useEffect(() => { setD(null); setEditing(false); load(); }, [load]);
   if (!d) return <><button className="back" onClick={back}><ArrowLeft size={15} /> Back</button><Skeleton rows={10} /></>;
   const c = d.club;
   const general = [
@@ -361,8 +363,10 @@ function ClubProfile({ api, id, back, onError }: { api: Api; id: string; back: (
           <Pill tone={c.good_sports_status ? "gold" : ""}>{c.good_sports_status || "Not in Good Sports"}</Pill>
           <Pill>{CLASS_LABELS[c.organisation_class] || "Unclassified"}</Pill>
           {c.record_status === "needs_review" && <Pill tone="amber">Needs review</Pill>}
+          {!editing && <button className="outline sm" onClick={() => setEditing(true)}>Edit details</button>}
         </div>
       </div>
+      {editing && <EditClub api={api} club={c} onError={onError} onDone={(saved) => { setEditing(false); if (saved) load(); }} />}
       <div className="detail-grid">
         <article className="panel">
           <h3>Organisation</h3>
@@ -425,6 +429,49 @@ function ClubProfile({ api, id, back, onError }: { api: Api; id: string; back: (
         </article>
       </div>
     </>
+  );
+}
+
+const EDIT_FIELDS: Array<[string, string, string?]> = [
+  ["website_url", "Website"], ["contact_email", "Public email"], ["phone", "Public telephone"],
+  ["facebook_url", "Facebook page"], ["instagram_url", "Instagram"],
+  ["sport", "Sport"], ["suburb", "Suburb"], ["postcode", "Postcode"], ["street_address", "Street address"],
+];
+function EditClub({ api, club, onError, onDone }: { api: Api; club: Club; onError: (m: string) => void; onDone: (saved: boolean) => void }) {
+  const initial = useMemo(() => Object.fromEntries([...EDIT_FIELDS.map(([k]) => [k, club[k] ?? ""]),
+    ["organisation_class", club.organisation_class ?? ""], ["junior_participation", club.junior_participation === null ? "" : club.junior_participation ? "yes" : "no"]]), [club]);
+  const [f, setF] = useState<Record<string, string>>(initial);
+  const [busy, setBusy] = useState(false);
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const changes = Object.fromEntries(Object.entries(f).filter(([k, v]) => (v ?? "") !== (initial[k] ?? "")));
+    if (!Object.keys(changes).length) { onDone(false); return; }
+    setBusy(true);
+    try { await api(`/api/clubs/${club.id}`, { method: "POST", body: JSON.stringify({ changes }) }); onDone(true); }
+    catch (err: any) { onError(err.message); } finally { setBusy(false); }
+  }
+  return (
+    <form className="panel edit-form" onSubmit={save}>
+      <h3>Edit details</h3>
+      <p className="muted small">Changes are saved with your email as the source and appear in the contact history. Only public organisational contacts, please.</p>
+      <div className="edit-grid">
+        {EDIT_FIELDS.map(([k, label]) => (
+          <label className="field" key={k}><span>{label}</span><input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>
+        ))}
+        <label className="field"><span>Organisation type</span>
+          <select value={f.organisation_class} onChange={(e) => setF({ ...f, organisation_class: e.target.value })}>
+            <option value="">Not set</option>{Object.entries(CLASS_LABELS).filter(([k]) => k !== "unclassified").map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select></label>
+        <label className="field"><span>Junior participation</span>
+          <select value={f.junior_participation} onChange={(e) => setF({ ...f, junior_participation: e.target.value })}>
+            <option value="">Not recorded</option><option value="yes">Yes</option><option value="no">No</option>
+          </select></label>
+      </div>
+      <div className="actions">
+        <button className="primary" disabled={busy}>{busy ? "Saving…" : "Save changes"}</button>
+        <button type="button" className="outline" disabled={busy} onClick={() => onDone(false)}>Cancel</button>
+      </div>
+    </form>
   );
 }
 

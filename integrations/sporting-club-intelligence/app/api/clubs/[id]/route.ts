@@ -28,3 +28,19 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     opportunities: opportunities.data, activities: activities.data, score: score.data, records: records.data, portfolio: portfolio.data,
   });
 }
+
+// Staff edits: each change is logged with the signed-in editor's email as the source.
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const g = await guard(request);
+  if (!g.ok) return g.res;
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return fail('Unknown club.', 404);
+  const body = (await request.json().catch(() => ({}))) as { changes?: Record<string, string | null> };
+  if (!body.changes || typeof body.changes !== 'object') return fail('Nothing to save.');
+  const { data, error } = await g.db.rpc('staff_update_club', { p_club_id: id, p_changes: body.changes, p_editor: g.email });
+  if (error) return fail(error.message, 500);
+  const res = data as { error?: string; updated?: number };
+  if (res?.error === 'invalid_email') return fail('That email address does not look right.');
+  if (res?.error) return fail('Could not save these changes.');
+  return NextResponse.json(res);
+}
