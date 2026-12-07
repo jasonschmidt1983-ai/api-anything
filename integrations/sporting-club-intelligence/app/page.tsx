@@ -4,7 +4,7 @@ import { createClient, type Session } from "@supabase/supabase-js";
 import {
   Activity, AlertTriangle, ArrowLeft, BarChart3, Building2, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, Compass, Database,
   Download, ExternalLink, FileText, Filter, Globe2, KeyRound, LayoutDashboard, LogOut, Mail, MapPin, Phone, Play, RefreshCw, Search,
-  ShieldCheck, Sparkles, Target, Trophy, Users, X,
+  ShieldCheck, Sparkles, Target, Trophy, Upload, Users, X,
 } from "lucide-react";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "", key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
@@ -21,6 +21,7 @@ const SECTIONS = [
   { n: "Contact Intelligence", i: Mail },
   { n: "Data Verification", i: ShieldCheck },
   { n: "Sources", i: Database },
+  { n: "Workbook Import", i: Upload },
   { n: "Opportunities", i: Target },
   { n: "Reports", i: BarChart3 },
 ] as const;
@@ -63,7 +64,8 @@ export default function Home() {
   const api: Api = useCallback(async (path, init) => {
     const { data } = await supabase!.auth.getSession();
     const token = data.session?.access_token || session?.access_token || "";
-    const r = await fetch(path, { ...init, cache: "no-store", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", ...(init?.headers || {}) } });
+    const isForm = typeof FormData !== "undefined" && init?.body instanceof FormData;
+    const r = await fetch(path, { ...init, cache: "no-store", headers: { Authorization: "Bearer " + token, ...(isForm ? {} : { "Content-Type": "application/json" }), ...(init?.headers || {}) } });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || `Request failed (${r.status})`);
     return j;
@@ -143,6 +145,7 @@ export default function Home() {
             : tab === "Contact Intelligence" ? <ContactIntel api={api} stats={stats} openClub={openClub} onError={setMessage} onChange={loadOverview} go={go} />
             : tab === "Data Verification" ? <Verification api={api} stats={stats} openClub={openClub} onError={setMessage} onChange={loadOverview} go={go} />
             : tab === "Sources" ? <Sources api={api} onError={setMessage} onChange={loadOverview} />
+            : tab === "Workbook Import" ? <WorkbookImport api={api} openClub={openClub} onError={setMessage} onChange={loadOverview} go={go} />
             : tab === "Opportunities" ? <Opportunities stats={stats} go={go} />
             : tab === "Reports" ? <Reports api={api} stats={stats} options={overview?.options} onError={setMessage} />
             : <Account onMessage={setMessage} />}
@@ -171,6 +174,7 @@ function Empty({ title, children }: { title: string; children?: ReactNode }) { r
 function Skeleton({ rows = 6 }: { rows?: number }) { return <div className="skeleton">{Array.from({ length: rows }).map((_, i) => <i key={i} />)}</div>; }
 function originPill(c: Club) {
   if (c.origin === "discovered") return <Pill tone={c.record_status === "needs_review" ? "amber" : "green"}>{c.record_status === "needs_review" ? "New · needs review" : "Newly discovered"}</Pill>;
+  if (c.origin === "workbook_import") return <Pill tone="gold">From workbook</Pill>;
   return null;
 }
 
@@ -313,7 +317,7 @@ function Directory({ api, options, preset, openClub, onError }: { api: Api; opti
         <Select label="Organisation type" value={f.class} onChange={set("class")} options={[["grassroots", "All grassroots clubs"], ["non_grassroots", "Not grassroots"], ...Object.entries(CLASS_LABELS).filter(([k]) => k !== "unclassified")]} />
         <Select label="Contact details" value={f.contact} onChange={set("contact")} options={[["none", "No contact details"], ["partial", "Some contact details"], ["complete", "Website, email & phone"], ["has_email", "Has email"], ["has_phone", "Has phone"], ["has_website", "Has website"]]} />
         <Select label="Last verified" value={f.verified} onChange={set("verified")} options={[["never", "Never verified"], ["30d", "In the last 30 days"], ["90d", "In the last 90 days"], ["stale", "Over a year ago"]]} />
-        <Select label="Origin" value={f.origin} onChange={set("origin")} options={[["legacy_import", "Original database"], ["discovered", "Newly discovered"]]} />
+        <Select label="Origin" value={f.origin} onChange={set("origin")} options={[["legacy_import", "Original database"], ["discovered", "Newly discovered"], ["workbook_import", "Workbook import"]]} />
         <Select label="Sort by" value={f.sort} onChange={set("sort")} options={[["name", "Name"], ["score", "Priority score"], ["recent", "Recently discovered"], ["verified", "Recently verified"]]} blank={false} />
       </div>
       <article className="panel flush">
@@ -354,7 +358,7 @@ function ClubProfile({ api, id, back, onError }: { api: Api; id: string; back: (
       <button className="back" onClick={back}><ArrowLeft size={15} /> Back</button>
       <div className="heading">
         <div>
-          <p className="eyebrow">CLUB PROFILE {c.origin === "discovered" ? "· NEWLY DISCOVERED" : "· ORIGINAL DATABASE"}</p>
+          <p className="eyebrow">CLUB PROFILE {c.origin === "discovered" ? "· NEWLY DISCOVERED" : c.origin === "workbook_import" ? "· WORKBOOK IMPORT" : "· ORIGINAL DATABASE"}</p>
           <h1>{c.club_name}</h1>
           <p className="muted">{[c.sport, place(c), c.lga && `${c.lga} LGA`].filter(Boolean).join(" · ")}</p>
           {c.alternative_names?.length > 0 && <p className="muted small">Also listed as: {c.alternative_names.join("; ")}</p>}
@@ -844,12 +848,236 @@ function Reports({ api, stats, options, onError }: { api: Api; stats: any; optio
         <h2>Export organisations (CSV)</h2>
         <div className="filters inline">
           <Select label="State" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} options={(options?.states || []).map((s: string) => [s, s])} />
-          <Select label="Origin" value={f.origin} onChange={(e) => setF({ ...f, origin: e.target.value })} options={[["legacy_import", "Original database"], ["discovered", "Newly discovered"]]} />
+          <Select label="Origin" value={f.origin} onChange={(e) => setF({ ...f, origin: e.target.value })} options={[["legacy_import", "Original database"], ["discovered", "Newly discovered"], ["workbook_import", "Workbook import"]]} />
           <Select label="Good Sports" value={f.good_sports} onChange={(e) => setF({ ...f, good_sports: e.target.value })} options={[["none", "Not in Good Sports"], ...(options?.good_sports || []).map((s: string) => [s, s])]} />
           <Select label="Type" value={f.class} onChange={(e) => setF({ ...f, class: e.target.value })} options={[["grassroots", "All grassroots clubs"], ...Object.entries(CLASS_LABELS).filter(([k]) => k !== "unclassified")]} />
           <button className="primary" disabled={busy} onClick={exportCsv}><Download size={14} /> {busy ? "Preparing…" : "Download CSV"}</button>
         </div>
       </article>
+    </>
+  );
+}
+
+/* ---------------------------------------------------------------- workbook import */
+const IMPORT_FIELD_OPTIONS: Array<[string, string]> = [
+  ["name", "Club name"], ["sport", "Sport"], ["state", "State"], ["address", "Suburb / address"],
+  ["suburb", "Suburb (separate column)"], ["postcode", "Postcode (separate column)"], ["website", "Website"],
+  ["email", "Email"], ["phone", "Phone"], ["contact_page", "Contact page"], ["notes", "Notes"],
+  ["lga", "LGA"], ["good_sports_status", "Good Sports status"],
+];
+const DIFF_CATEGORIES: Array<[string, string, string]> = [
+  ["add", "New clubs", "Will be added to the directory"],
+  ["update", "Updates", "Existing clubs gaining details from the workbook"],
+  ["review", "Needs your decision", "Possible matches: nothing is linked until you decide in Data Verification"],
+  ["unchanged", "Already up to date", "In the directory with the same details"],
+  ["duplicate", "Duplicates in the file", "Same club listed twice in the workbook: imported once"],
+  ["reject", "Not imported", "Out of scope or missing a name"],
+];
+
+function WorkbookImport({ api, openClub, onError, onChange, go }: { api: Api; openClub: (id: string) => void; onError: (m: string) => void; onChange: () => void; go: (t: string, p?: Record<string, string>) => void }) {
+  const [stage, setStage] = useState<"upload" | "mapping" | "preview" | "done">("upload");
+  const [imp, setImp] = useState<any>(null);
+  const [mapping, setMapping] = useState<any>(null);
+  const [busy, setBusy] = useState("");
+  const [history, setHistory] = useState<any[]>([]);
+  const [category, setCategory] = useState("add");
+  const [diffRows, setDiffRows] = useState<any[]>([]);
+  const [diffTotal, setDiffTotal] = useState(0);
+
+  const loadHistory = useCallback(() => { api("/api/import").then((j) => setHistory(j.imports || [])).catch(() => {}); }, [api]);
+  useEffect(() => { loadHistory(); }, [loadHistory]);
+
+  async function upload(file: File) {
+    setBusy("Reading the file…");
+    try {
+      const form = new FormData(); form.append("file", file);
+      const j = await api("/api/import", { method: "POST", body: form });
+      setImp(j); setMapping(j.mapping); setStage("mapping");
+    } catch (e: any) { onError(e.message); } finally { setBusy(""); }
+  }
+  async function preview() {
+    setBusy("Checking every row against the directory…");
+    try {
+      const j = await api(`/api/import/${imp.id}`, { method: "POST", body: JSON.stringify({ action: "preview", mapping }) });
+      setImp(j); setCategory("add"); setStage("preview"); loadCategory(j.id, "add", 0);
+    } catch (e: any) { onError(e.message); } finally { setBusy(""); }
+  }
+  async function loadCategory(id: string, cat: string, offset: number) {
+    try {
+      const j = await api(`/api/import/${id}?category=${cat}&offset=${offset}&limit=50`);
+      setDiffTotal(j.diff?.total || 0);
+      setDiffRows((prev) => (offset === 0 ? j.diff.rows : [...prev, ...j.diff.rows]));
+    } catch (e: any) { onError(e.message); }
+  }
+  async function apply() {
+    setBusy("Importing… this can take a minute for a full workbook.");
+    try {
+      const j = await api(`/api/import/${imp.id}`, { method: "POST", body: JSON.stringify({ action: "apply" }) });
+      setImp(j); setStage("done"); onChange(); loadHistory();
+    } catch (e: any) { onError(e.message); } finally { setBusy(""); }
+  }
+  async function cancel() {
+    setBusy("Cancelling…");
+    try {
+      await api(`/api/import/${imp.id}`, { method: "POST", body: JSON.stringify({ action: "cancel" }) });
+      setImp(null); setMapping(null); setStage("upload"); loadHistory();
+    } catch (e: any) { onError(e.message); } finally { setBusy(""); }
+  }
+  const setSheet = (sheet: string, patch: any) => setMapping((m: any) => ({ ...m, [sheet]: { ...m[sheet], ...patch } }));
+  const setColumn = (sheet: string, field: string, header: string) =>
+    setMapping((m: any) => ({ ...m, [sheet]: { ...m[sheet], columns: { ...m[sheet].columns, [field]: header || undefined } } }));
+
+  const steps: Array<[string, string]> = [["upload", "1 · Upload file"], ["mapping", "2 · Check columns"], ["preview", "3 · Review changes"], ["done", "4 · Done"]];
+  const counts = imp?.diff?.counts;
+  const result = imp?.result || {};
+
+  return (
+    <>
+      <Heading eyebrow="TEAM WORKBOOK" title="Workbook Import" sub="Load the clubs workbook into the directory. You see every change first: nothing is written until you confirm." />
+      <div className="import-steps" aria-label="Import progress">
+        {steps.map(([k, label]) => <span key={k} className={"import-step" + (stage === k ? " active" : "")}>{label}</span>)}
+      </div>
+      {busy && <div className="notice" role="status"><RefreshCw size={14} className="spin" /> {busy}</div>}
+
+      {stage === "upload" && (
+        <>
+          <article className="panel import-upload">
+            <h2>Upload the clubs workbook</h2>
+            <p className="muted">The ACT/NSW sporting clubs workbook (.xlsx) or a CSV export. The file is read on the server and checked against the directory before anything changes.</p>
+            <label className="primary import-file">
+              <Upload size={15} /> Choose workbook file
+              <input type="file" accept=".xlsx,.csv" hidden disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
+            </label>
+          </article>
+          {history.length > 0 && (
+            <article className="panel">
+              <h2>Recent imports</h2>
+              {history.map((h) => (
+                <div className="source-row" key={h.id}>
+                  <div className="cell-main"><b>{h.file_name}</b><small>{fmtDate(h.created_at)} · {h.uploaded_by}</small></div>
+                  <div><Pill tone={h.status === "applied" ? "green" : h.status === "failed" ? "red" : h.status === "cancelled" ? "" : "amber"}>{h.status}</Pill></div>
+                  <div><small>{h.result ? `${fmtN(h.result.new)} new · ${fmtN((h.result.exact || 0) + (h.result.high || 0))} matched · ${fmtN(h.result.possible)} to review` : h.error_message || ""}</small></div>
+                </div>
+              ))}
+            </article>
+          )}
+        </>
+      )}
+
+      {stage === "mapping" && imp && mapping && (
+        <>
+          <article className="panel">
+            <h2>{imp.file_name}</h2>
+            <p className="muted">Check each sheet: include it or not, and confirm which column holds what. The defaults match the team workbook.</p>
+          </article>
+          {imp.sheets.map((s: any) => {
+            const m = mapping[s.name] || { include: false, kind: "clubs", columns: {} };
+            return (
+              <article className="panel" key={s.name}>
+                <div className="panel-head">
+                  <div><h2>{s.name}</h2><p className="muted">{fmtN(s.rowCount)} rows</p></div>
+                  <div className="actions tight">
+                    <label className="check"><input type="checkbox" checked={!!m.include} onChange={(e) => setSheet(s.name, { include: e.target.checked })} /> Include this sheet</label>
+                    <Select label="Sheet type" value={m.kind} onChange={(e) => setSheet(s.name, { kind: e.target.value })} options={[["clubs", "Clubs"], ["peak_bodies", "Peak bodies"]]} blank={false} />
+                  </div>
+                </div>
+                {m.include && (
+                  <>
+                    <div className="edit-grid">
+                      {IMPORT_FIELD_OPTIONS.map(([field, label]) => (
+                        <label className="field" key={field}><span>{label}{field === "name" ? " *" : ""}</span>
+                          <select value={m.columns[field] || ""} onChange={(e) => setColumn(s.name, field, e.target.value)}>
+                            <option value="">Not in this sheet</option>
+                            {s.headers.map((h: string) => <option key={h} value={h}>{h}</option>)}
+                          </select></label>
+                      ))}
+                    </div>
+                    {!m.columns.name && <p className="notice">Choose the club name column to include this sheet.</p>}
+                    {s.sample.length > 0 && (
+                      <details className="import-sample"><summary>First rows in this sheet</summary>
+                        <div className="table history"><div className="thead">{s.headers.slice(0, 5).map((h: string) => <span key={h}>{h}</span>)}</div>
+                          {s.sample.map((r: string[], i: number) => <div className="tr static" key={i}>{r.slice(0, 5).map((c, j) => <span key={j}>{c || "—"}</span>)}</div>)}
+                        </div>
+                      </details>
+                    )}
+                  </>
+                )}
+              </article>
+            );
+          })}
+          <div className="actions">
+            <button className="primary" disabled={!!busy} onClick={preview}>Check the file (no changes yet)</button>
+            <button className="outline" disabled={!!busy} onClick={() => { setImp(null); setStage("upload"); }}>Choose a different file</button>
+          </div>
+        </>
+      )}
+
+      {stage === "preview" && imp && counts && (
+        <>
+          <div className="metrics">
+            <Metric icon={<Building2 />} label="New clubs" value={counts.add} note="Will be added" tone="green" />
+            <Metric icon={<RefreshCw />} label="Updates" value={counts.update} note={`${fmtN(counts.contactFills)} contact details filled in`} />
+            <Metric icon={<AlertTriangle />} label="Needs your decision" value={counts.review} note="Possible matches, decided after import" tone="gold" />
+            <Metric icon={<CheckCircle2 />} label="No change needed" value={(counts.unchanged || 0) + (counts.duplicate || 0) + (counts.reject || 0)} note={`${fmtN(counts.unchanged)} up to date · ${fmtN(counts.duplicate)} duplicates · ${fmtN(counts.reject)} not imported`} />
+          </div>
+          {counts.contactReviews > 0 && <div className="notice">{fmtN(counts.contactReviews)} contact details differ from values already evidenced in the directory. Those go to the conflict queue in Data Verification; nothing is overwritten silently.</div>}
+          <div className="tabs" role="tablist">
+            {DIFF_CATEGORIES.map(([k, label]) => (
+              <button key={k} role="tab" aria-selected={category === k} className={category === k ? "active" : ""} onClick={() => { setCategory(k); loadCategory(imp.id, k, 0); }}>
+                {label}<em>{fmtN(counts[k])}</em>
+              </button>
+            ))}
+          </div>
+          <article className="panel flush">
+            <p className="muted import-cat-note">{DIFF_CATEGORIES.find(([k]) => k === category)?.[2]}</p>
+            {diffRows.length ? diffRows.map((r, i) => (
+              <div className="import-row" key={i}>
+                <div className="cell-main">
+                  <b>{r.name}</b>
+                  <small>{[r.sport, r.suburb, r.postcode, r.state].filter(Boolean).join(" · ")} · {r.sheet} row {r.rowIndex}</small>
+                  {r.clubName && <small>Directory club: {r.clubId ? <button className="link" onClick={() => openClub(r.clubId)}>{r.clubName}</button> : r.clubName}{r.score !== null && r.score !== undefined ? ` · match ${Math.round(r.score)}` : ""}</small>}
+                  <small className="muted">{r.reason}</small>
+                  {(r.changes || []).filter((c: any) => c.action !== "confirm").map((c: any, j: number) => (
+                    <small key={j} className="import-change">
+                      {c.action === "fill" ? <><b>{c.label}:</b> add {c.incoming}</> : <><b>{c.label}:</b> directory has {c.current}, workbook has {c.incoming} (goes to review)</>}
+                    </small>
+                  ))}
+                </div>
+              </div>
+            )) : <Empty title="Nothing in this group" />}
+            {diffRows.length < diffTotal && (
+              <div className="pager"><span>Showing {fmtN(diffRows.length)} of {fmtN(diffTotal)}</span>
+                <button className="outline" onClick={() => loadCategory(imp.id, category, diffRows.length)}>Show more</button></div>
+            )}
+          </article>
+          <div className="actions">
+            <button className="primary" disabled={!!busy} onClick={apply}>Import {fmtN(counts.add + counts.update)} changes</button>
+            <button className="outline" disabled={!!busy} onClick={() => setStage("mapping")}>Back to columns</button>
+            <button className="link" disabled={!!busy} onClick={cancel}>Cancel this import</button>
+          </div>
+          <p className="muted small">Importing adds the new clubs and applies the updates above. Possible matches wait in Data Verification for your decision, and re-importing the same file later changes nothing.</p>
+        </>
+      )}
+
+      {stage === "done" && imp && (
+        <>
+          <div className="metrics">
+            <Metric icon={<Building2 />} label="New clubs added" value={result.new} tone="green" />
+            <Metric icon={<CheckCircle2 />} label="Matched to existing clubs" value={(result.exact || 0) + (result.high || 0)} note={`${fmtN(result.contact_updates)} contact details updated`} />
+            <Metric icon={<AlertTriangle />} label="Possible matches to decide" value={result.possible} tone="gold" onClick={() => go("Data Verification")} />
+            <Metric icon={<X />} label="Rejected" value={result.rejected} />
+          </div>
+          <article className="panel">
+            <h2>Import complete</h2>
+            <p className="muted">{imp.file_name} is in. New clubs carry workbook provenance, contact conflicts are queued for review, and the website finder will start filling missing websites on its next runs.</p>
+            <div className="actions">
+              <button className="primary" onClick={() => go("Data Verification")}>Review possible matches</button>
+              <button className="outline" onClick={() => go("National Club Directory", { origin: "workbook_import" })}>See workbook clubs</button>
+              <button className="outline" onClick={() => { setImp(null); setMapping(null); setStage("upload"); }}>Import another file</button>
+            </div>
+          </article>
+        </>
+      )}
     </>
   );
 }
