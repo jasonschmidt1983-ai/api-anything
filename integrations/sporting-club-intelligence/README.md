@@ -10,6 +10,7 @@ A private, web-based club intelligence workspace for Australia's sporting ecosys
 - **Data Verification**: review queues for possible duplicates from sources, duplicate records already in the database (non-destructive merge), contact conflicts and lower-trust new clubs.
 - **Sources**: the audited source register (access method, terms, robots, status) with manual "Run scan" buttons and scan history.
 - **My Portfolio**: the ACT-100 pilot, kept as its own view.
+- **Workbook Import**: upload the team clubs workbook (.xlsx/.csv), confirm the column mapping, review a dry-run diff (new clubs, updates with field-level changes, possible matches, duplicates, rejects), then apply. Nothing is written until the preview is confirmed; re-importing an unchanged file changes nothing. Imported clubs carry `workbook_import` provenance, workbook LGAs and Good Sports status fill blanks on matched clubs, and contact conflicts route to Data Verification as usual.
 
 ## Discovery connectors (lib/connectors.ts)
 
@@ -47,7 +48,15 @@ The server validates the Supabase access token and checks the email allow-list b
 
 ## Current limitations
 
-Club editing, outreach logging and AI enrichment are not yet implemented. Organisation classification is a name-based heuristic. Scheduled scans need `CRON_SECRET` set in Vercel.
+Outreach logging and AI enrichment are not yet implemented. Organisation classification is a name-based heuristic. Scheduled scans need `CRON_SECRET` set in Vercel.
+
+Workbook import dry-run without database access (diff against a JSON club universe):
+
+    npx tsx src/workbook-import-dry-run.ts <workbook.xlsx> [universe.json] [report.md]
+
+Tests (parser, mapping, diff classification, idempotency, import workflow):
+
+    npm test
 
 Never commit .env.local, keys, cookies or personal contact exports. Only use public source information and permitted read methods.
 
