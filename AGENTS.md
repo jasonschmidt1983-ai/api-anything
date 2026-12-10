@@ -1,6 +1,6 @@
 # AGENTS.md: api-anything (Sporting Club Intelligence)
 
-Current as of 2026-12-08. This repo is Jason's club-intelligence app
+Current as of 2026-12-10. This repo is Jason's club-intelligence app
 for Good Sports work: club search and profiles, OpenStreetMap tiles, a
 scheduled website finder, editable club profiles.
 Live: https://api-anything-inclusion4.vercel.app
@@ -10,9 +10,9 @@ Live: https://api-anything-inclusion4.vercel.app
 Jason's shared brain holds the rulebook, workbook scope rules, project
 state and gates for both of his AIs (Claude Code and Donut).
 
-- Brain repo: https://github.com/jasonschmidt1983-ai/ui-ux-pro-max-skill
-  (a rename to `the-brain` was deferred by Jason on 2026-12-08; GitHub
-  redirects the old address after a rename, so this link keeps working)
+- Brain repo: https://github.com/jasonschmidt1983-ai/the-brain
+  (renamed from `ui-ux-pro-max-skill` on 2026-12-10; GitHub redirects
+  the old address)
 - Local clone: look for a sibling folder named `ui-ux-pro-max-skill` or
   `the-brain` next to this repo. Read its `AGENTS.md` and `HOME.md`
   first, then `context/projects.md` (api-anything and workbook
