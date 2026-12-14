@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   BarChart3, Building2, ChevronDown, Compass, Database, KeyRound, LayoutDashboard, LogOut, Mail, ShieldCheck, Target, Trophy, Upload, Users,
   type LucideIcon,
@@ -26,6 +26,21 @@ type Props = {
 export default function Sidebar({ current, open, email, badge, go, onClose, onSignOut }: Props) {
   const [collapsed, setCollapsed] = useState<NavGroupId[]>([]);
   const navRef = useRef<HTMLElement>(null);
+  const [mark, setMark] = useState<{ y: number; h: number } | null>(null);
+
+  // The gold bar slides to the current page. Re-measured while groups open or close, since that moves the page's row.
+  useLayoutEffect(() => {
+    const nav = navRef.current; if (!nav) return;
+    const measure = () => {
+      const el = nav.querySelector<HTMLElement>('[aria-current=page]');
+      if (!el || el.closest("[data-open=false]")) { setMark(null); return; }
+      const y = el.getBoundingClientRect().top - nav.getBoundingClientRect().top;
+      setMark({ y, h: el.offsetHeight });
+    };
+    measure();
+    const ro = new ResizeObserver(measure); ro.observe(nav);
+    return () => ro.disconnect();
+  }, [current, collapsed]);
 
   useEffect(() => {
     try { const v = JSON.parse(localStorage.getItem(STORE) || "[]"); if (Array.isArray(v)) setCollapsed(v); } catch { /* storage unavailable */ }
@@ -46,7 +61,7 @@ export default function Sidebar({ current, open, email, badge, go, onClose, onSi
 
   function onKeyDown(e: KeyboardEvent<HTMLElement>) {
     if (e.key === "Escape" && open) { e.preventDefault(); onClose(); return; }
-    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[data-nav]")).filter((x) => !x.closest("[hidden]"));
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[data-nav]")).filter((x) => !x.closest("[data-open=false]"));
     const at = items.indexOf(document.activeElement as HTMLElement);
     if (at < 0) return;
     const el = items[at], group = el.dataset.group as NavGroupId;
@@ -67,7 +82,8 @@ export default function Sidebar({ current, open, email, badge, go, onClose, onSi
       <div className={"scrim" + (open ? " open" : "")} onClick={onClose} aria-hidden="true" />
       <aside id="sidebar" className={"sidebar" + (open ? " open" : "")} aria-label="Sidebar">
         <div className="brand"><div className="logo" aria-hidden="true"><Trophy /></div><div><b>SPORTING CLUB</b><strong>INTELLIGENCE</strong></div></div>
-        <nav aria-label="Main" ref={navRef} onKeyDown={onKeyDown}>
+        <nav aria-label="Main" className="nav-main" ref={navRef} onKeyDown={onKeyDown}>
+          <span className="nav-mark" aria-hidden="true" style={mark ? { transform: `translateY(${mark.y}px)`, height: mark.h, opacity: 1 } : { opacity: 0 }} />
           {NAV_GROUPS.map((g) => {
             const expanded = !collapsed.includes(g.id);
             return (
@@ -76,7 +92,7 @@ export default function Sidebar({ current, open, email, badge, go, onClose, onSi
                   aria-expanded={expanded} aria-controls={`nav-${g.id}`} onClick={() => toggle(g.id)}>
                   <span>{g.label}</span><ChevronDown size={15} aria-hidden="true" />
                 </button>
-                <ul id={`nav-${g.id}`} hidden={!expanded}>
+                <div className="nav-collapse" data-open={expanded}><ul id={`nav-${g.id}`}>
                   {g.pages.map((p) => {
                     const Icon = ICONS[p], b = badge(p);
                     return (
@@ -89,7 +105,7 @@ export default function Sidebar({ current, open, email, badge, go, onClose, onSi
                       </li>
                     );
                   })}
-                </ul>
+                </ul></div>
               </div>
             );
           })}

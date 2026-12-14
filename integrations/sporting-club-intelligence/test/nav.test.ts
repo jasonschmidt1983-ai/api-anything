@@ -1,7 +1,7 @@
 // Sidebar structure and keyboard rules. Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NAV_GROUPS, groupOf, isTheme, nextIndex } from '../lib/nav';
+import { NAV_GROUPS, groupOf, nextIndex } from '../lib/nav';
 
 test('every page sits in exactly one group', () => {
   const pages = NAV_GROUPS.flatMap((g) => [...g.pages]);
@@ -19,11 +19,4 @@ test('arrow keys wrap, Home and End jump, other keys do nothing', () => {
   assert.equal(nextIndex('End', 0, 3), 2);
   assert.equal(nextIndex('Enter', 1, 3), undefined);
   assert.equal(nextIndex('ArrowDown', 0, 0), undefined);
-});
-
-test('only known themes are accepted from storage', () => {
-  assert.ok(isTheme('navy'));
-  assert.ok(isTheme('burgundy'));
-  assert.ok(!isTheme('purple'));
-  assert.ok(!isTheme(null));
 });

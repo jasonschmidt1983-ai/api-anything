@@ -7,7 +7,6 @@ import {
   ShieldCheck, Sparkles, Target, Trophy, Upload, Users, X,
 } from "lucide-react";
 import Sidebar from "./Sidebar";
-import { THEMES, isTheme, type ThemeId } from "../lib/nav";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "", key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 const supabase = url && key ? createClient(url, key) : null;
@@ -42,10 +41,7 @@ export default function Home() {
   const [preset, setPreset] = useState<Record<string, string> | null>(null);
   const [overview, setOverview] = useState<any>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [theme, setTheme] = useState<ThemeId>("navy");
   const menuBtn = useRef<HTMLButtonElement>(null);
-  useEffect(() => { try { const t = localStorage.getItem("sci-theme"); if (isTheme(t)) setTheme(t); } catch { /* storage unavailable */ } }, []);
-  const chooseTheme = (t: ThemeId) => { setTheme(t); try { localStorage.setItem("sci-theme", t); } catch { /* storage unavailable */ } };
   const closeMenu = () => { setMenuOpen(false); menuBtn.current?.focus(); };
 
   useEffect(() => {
@@ -111,7 +107,7 @@ export default function Home() {
   };
 
   return (
-    <div className="shell" data-theme={theme}>
+    <div className="shell">
       <a className="skip" href="#content">Skip to content</a>
       <Sidebar current={clubId ? "" : tab} open={menuOpen} email={session.user.email || ""} badge={badge} go={go}
         onClose={closeMenu} onSignOut={() => supabase?.auth.signOut()} />
@@ -135,7 +131,7 @@ export default function Home() {
             : tab === "Workbook Import" ? <WorkbookImport api={api} openClub={openClub} onError={setMessage} onChange={loadOverview} go={go} />
             : tab === "Opportunities" ? <Opportunities stats={stats} go={go} />
             : tab === "Reports" ? <Reports api={api} stats={stats} options={overview?.options} onError={setMessage} />
-            : <Account onMessage={setMessage} theme={theme} onTheme={chooseTheme} />}
+            : <Account onMessage={setMessage} />}
         </div>
       </main>
     </div>
@@ -1070,7 +1066,7 @@ function WorkbookImport({ api, openClub, onError, onChange, go }: { api: Api; op
 }
 
 /* ---------------------------------------------------------------- account */
-function Account({ onMessage, theme, onTheme }: { onMessage: (m: string) => void; theme: ThemeId; onTheme: (t: ThemeId) => void }) {
+function Account({ onMessage }: { onMessage: (m: string) => void }) {
   const [a, setA] = useState(""), [b, setB] = useState(""), [busy, setBusy] = useState(false);
   async function save(e: FormEvent) {
     e.preventDefault(); if (!supabase) return;
@@ -1088,16 +1084,6 @@ function Account({ onMessage, theme, onTheme }: { onMessage: (m: string) => void
           <label htmlFor="newpw2">Type it again</label><input id="newpw2" type="password" autoComplete="new-password" minLength={8} value={b} onChange={(e) => setB(e.target.value)} required />
           <button className="primary" disabled={busy}>Save password</button>
         </form>
-      </article>
-      <article className="panel account">
-        <fieldset className="theme-pick">
-          <legend>Sidebar colour</legend>
-          {THEMES.map((t) => (
-            <label key={t.id} className="check"><input type="radio" name="theme" value={t.id} checked={theme === t.id} onChange={() => onTheme(t.id)} />
-              <i className={"swatch " + t.id} aria-hidden="true" />{t.label}</label>
-          ))}
-          <small className="muted block">Saved on this device only.</small>
-        </fieldset>
       </article>
     </>
   );
