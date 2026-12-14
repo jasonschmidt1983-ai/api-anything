@@ -3,28 +3,17 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { createClient, type Session } from "@supabase/supabase-js";
 import {
   Activity, AlertTriangle, ArrowLeft, BarChart3, Building2, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, Compass, Database,
-  Download, ExternalLink, FileText, Filter, Globe2, KeyRound, LayoutDashboard, LogOut, Mail, MapPin, Phone, Play, RefreshCw, Search,
+  Download, ExternalLink, FileText, Filter, Globe2, KeyRound, LayoutDashboard, LogOut, Mail, MapPin, Menu, Phone, Play, RefreshCw, Search,
   ShieldCheck, Sparkles, Target, Trophy, Upload, Users, X,
 } from "lucide-react";
+import Sidebar from "./Sidebar";
+import { THEMES, isTheme, type ThemeId } from "../lib/nav";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "", key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 const supabase = url && key ? createClient(url, key) : null;
 
 type Api = <T = any>(path: string, init?: RequestInit) => Promise<T>;
 type Club = Record<string, any>;
-
-const SECTIONS = [
-  { n: "Overview", i: LayoutDashboard },
-  { n: "National Club Directory", i: Building2 },
-  { n: "Club Discovery", i: Compass },
-  { n: "My Portfolio", i: Users },
-  { n: "Contact Intelligence", i: Mail },
-  { n: "Data Verification", i: ShieldCheck },
-  { n: "Sources", i: Database },
-  { n: "Workbook Import", i: Upload },
-  { n: "Opportunities", i: Target },
-  { n: "Reports", i: BarChart3 },
-] as const;
 
 const CLASS_LABELS: Record<string, string> = {
   grassroots_club: "Grassroots club", junior_club: "Junior club", senior_club: "Senior club", junior_senior_club: "Junior & senior club",
@@ -53,6 +42,11 @@ export default function Home() {
   const [preset, setPreset] = useState<Record<string, string> | null>(null);
   const [overview, setOverview] = useState<any>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [theme, setTheme] = useState<ThemeId>("navy");
+  const menuBtn = useRef<HTMLButtonElement>(null);
+  useEffect(() => { try { const t = localStorage.getItem("sci-theme"); if (isTheme(t)) setTheme(t); } catch { /* storage unavailable */ } }, []);
+  const chooseTheme = (t: ThemeId) => { setTheme(t); try { localStorage.setItem("sci-theme", t); } catch { /* storage unavailable */ } };
+  const closeMenu = () => { setMenuOpen(false); menuBtn.current?.focus(); };
 
   useEffect(() => {
     if (!supabase) { setMessage("Configure the Supabase public URL and anon key."); setLoading(false); return; }
@@ -74,7 +68,9 @@ export default function Home() {
   const loadOverview = useCallback(() => { api("/api/overview").then(setOverview).catch((e) => setMessage(e.message)); }, [api]);
   useEffect(() => { if (session) loadOverview(); else setOverview(null); }, [session, loadOverview]);
 
-  const go = (t: string, p?: Record<string, string>) => { setTab(t); setClubId(null); setPreset(p || null); setMessage(""); setMenuOpen(false); window.scrollTo(0, 0); };
+  const go = (t: string, p?: Record<string, string>) => { setTab(t); setClubId(null); setPreset(p || null); setMessage(""); window.scrollTo(0, 0);
+    // The drawer hides the button that had focus, so hand focus to the page it opened.
+    if (menuOpen) { setMenuOpen(false); requestAnimationFrame(() => document.getElementById("content")?.focus({ preventScroll: true })); } };
   const openClub = (id: string) => { setClubId(id); window.scrollTo(0, 0); };
 
   async function signIn(e: FormEvent) {
@@ -109,29 +105,20 @@ export default function Home() {
   );
 
   const stats = overview?.stats || {};
-  const badge = (t: string) => t === "Club Discovery" ? stats.discovered : t === "Data Verification" ? (stats.possible_duplicates || 0) + (stats.duplicate_pairs || 0) + (stats.contact_conflicts || 0) + (stats.needs_review_clubs || 0) || null : null;
+  const badge = (t: string) => {
+    const n = t === "Club Discovery" ? stats.discovered : t === "Data Verification" ? (stats.possible_duplicates || 0) + (stats.duplicate_pairs || 0) + (stats.contact_conflicts || 0) + (stats.needs_review_clubs || 0) : 0;
+    return n ? { n: String(fmtN(n)), label: t === "Club Discovery" ? "newly discovered" : "to review" } : null;
+  };
 
   return (
-    <main className="shell">
-      <aside className={"sidebar" + (menuOpen ? " open" : "")}>
-        <div className="brand"><div className="logo"><Trophy /></div><div><b>SPORTING CLUB</b><strong>INTELLIGENCE</strong></div></div>
-        <p className="side-label">WORKSPACE</p>
-        <nav>
-          {SECTIONS.map((x) => (
-            <button key={x.n} onClick={() => go(x.n)} className={"nav " + (tab === x.n ? "active" : "")}>
-              <x.i size={17} /><span>{x.n}</span>{badge(x.n) ? <em className="nav-badge">{fmtN(badge(x.n))}</em> : null}
-            </button>
-          ))}
-        </nav>
-        <div className="side-bottom">
-          <span>{session.user.email}</span>
-          <button className={"nav " + (tab === "Account Management" ? "active" : "")} onClick={() => go("Account Management")}><KeyRound size={16} /> Account management</button>
-          <button className="nav" onClick={() => supabase?.auth.signOut()}><LogOut size={16} /> Sign out</button>
-        </div>
-      </aside>
-      <section className="main">
+    <div className="shell" data-theme={theme}>
+      <a className="skip" href="#content">Skip to content</a>
+      <Sidebar current={clubId ? "" : tab} open={menuOpen} email={session.user.email || ""} badge={badge} go={go}
+        onClose={closeMenu} onSignOut={() => supabase?.auth.signOut()} />
+      <main className="main" id="content" tabIndex={-1}>
         <header className="top">
-          <button className="menu-btn" aria-label="Open menu" onClick={() => setMenuOpen(!menuOpen)}><LayoutDashboard size={18} /></button>
+          <button ref={menuBtn} type="button" className="menu-btn" aria-label={menuOpen ? "Close navigation" : "Open navigation"}
+            aria-expanded={menuOpen} aria-controls="sidebar" onClick={() => setMenuOpen(!menuOpen)}><Menu size={18} aria-hidden="true" /></button>
           <span>Workspace › {clubId ? "Club profile" : tab}</span>
           <b>● NSW & ACT FOCUS · {fmtN(stats.total)} ORGANISATIONS</b>
         </header>
@@ -148,10 +135,10 @@ export default function Home() {
             : tab === "Workbook Import" ? <WorkbookImport api={api} openClub={openClub} onError={setMessage} onChange={loadOverview} go={go} />
             : tab === "Opportunities" ? <Opportunities stats={stats} go={go} />
             : tab === "Reports" ? <Reports api={api} stats={stats} options={overview?.options} onError={setMessage} />
-            : <Account onMessage={setMessage} />}
+            : <Account onMessage={setMessage} theme={theme} onTheme={chooseTheme} />}
         </div>
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }
 
@@ -1083,7 +1070,7 @@ function WorkbookImport({ api, openClub, onError, onChange, go }: { api: Api; op
 }
 
 /* ---------------------------------------------------------------- account */
-function Account({ onMessage }: { onMessage: (m: string) => void }) {
+function Account({ onMessage, theme, onTheme }: { onMessage: (m: string) => void; theme: ThemeId; onTheme: (t: ThemeId) => void }) {
   const [a, setA] = useState(""), [b, setB] = useState(""), [busy, setBusy] = useState(false);
   async function save(e: FormEvent) {
     e.preventDefault(); if (!supabase) return;
@@ -1101,6 +1088,16 @@ function Account({ onMessage }: { onMessage: (m: string) => void }) {
           <label htmlFor="newpw2">Type it again</label><input id="newpw2" type="password" autoComplete="new-password" minLength={8} value={b} onChange={(e) => setB(e.target.value)} required />
           <button className="primary" disabled={busy}>Save password</button>
         </form>
+      </article>
+      <article className="panel account">
+        <fieldset className="theme-pick">
+          <legend>Sidebar colour</legend>
+          {THEMES.map((t) => (
+            <label key={t.id} className="check"><input type="radio" name="theme" value={t.id} checked={theme === t.id} onChange={() => onTheme(t.id)} />
+              <i className={"swatch " + t.id} aria-hidden="true" />{t.label}</label>
+          ))}
+          <small className="muted block">Saved on this device only.</small>
+        </fieldset>
       </article>
     </>
   );
